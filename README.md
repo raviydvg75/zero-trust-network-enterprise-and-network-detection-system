@@ -1,70 +1,201 @@
 # Zero Trust Network Enterprise and Network Detection System
 
-A defensive, local-first MVP for evaluating identity and device posture, making
-deny-by-default access decisions, ingesting network-flow telemetry, detecting
-basic suspicious activity, and reviewing alerts and audit events.
+A defensive Zero Trust access-control and network-log monitoring MVP. The
+application evaluates identity and device posture, stores policy decisions,
+supports department segmentation, ingests submitted network-flow records, and
+can passively tail a local Suricata EVE JSON log to display events and generate
+alerts.
 
-This is a functional starting point, **not a production-ready enterprise
-security platform**. It has no user login, TLS termination, distributed
-deployment, or external telemetry collector. Keep it on a trusted host and put
-appropriate authentication, HTTPS, storage protection, monitoring, and
-operational controls in place before adapting it for a shared environment.
+This is a **functional prototype, not a production-ready commercial security
+platform**. The firewall verdicts are simulated. Suricata must be installed
+and configured separately on a network you are authorized to monitor. The app
+does not capture packets, scan networks, enforce firewall rules, or connect to
+Active Directory. OPNsense, Splunk, and Keycloak are documented integration
+points whose connectors are not implemented.
 
-## Requirements and run
+## Features
 
-- Python 3.10 or newer; runtime and tests use only the Python standard library.
+- Administrator-only dashboard login; registration is disabled.
+- Salted scrypt password hashes, expiring sessions, email OTP recovery, and
+  authenticated password changes.
+- Persistent SQLite identity, device, policy, decision, alert, and audit data.
+- Device posture checks and default-deny role/resource policies.
+- Department CIDR segmentation and role-scoped firewall policy simulation.
+- Searchable and paginated dashboard views, live refresh, lifecycle controls,
+  policy management, alert acknowledgement, and audit history.
+- Login-failure rate limiting and alerts for repeated administrator failures.
+- Optional passive Suricata EVE JSON tailing with persistent file cursor,
+  rotation/truncation handling, duplicate suppression, event normalization,
+  signature/anomaly alerts, and configurable high-egress detection.
+- Security headers, bounded JSON request bodies, safe database error messages,
+  and structured request logging.
+- Public liveness endpoint at `GET /api/health`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Operator[Administrator] --> UI[Static dashboard]
+  UI --> API[Python HTTP API]
+  API --> Auth[Administrator session or API bearer token]
+  API --> Core[Zero Trust policy and detection service]
+  Core --> DB[(SQLite)]
+  Sensor[Authorized Suricata sensor] --> EVE[Local EVE JSON log]
+  EVE --> Tailer[Passive incremental log reader]
+  Tailer --> Core
+  Core --> Alerts[Alerts and audit history]
+  Alerts --> UI
+```
+
+The server uses Python's standard library and SQLite; no third-party Python
+packages are required. The dashboard is served from `static/index.html`.
+
+## Run locally
+
+Requires Python 3.10 or newer.
 
 ```sh
+export ZTN_ADMIN_USERNAME='network-admin'
+export ZTN_ADMIN_PASSWORD='use-a-unique-password-of-at-least-12-characters'
+export ZTN_ADMIN_EMAIL='operator@example.com'  # optional
 python3 -m ztna
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080). The default SQLite
-database is `data/ztna.db`; set `ZTN_DB_PATH` to change it. The server binds to
-loopback by default. To listen on a non-loopback interface, configure a
-`ZTN_API_TOKEN` with at least 32 non-whitespace ASCII characters. Generate a
-random token with
-`python3 -c 'import secrets; print(secrets.token_urlsafe(32))'`. Every API
-request other than the static dashboard requires
-`Authorization: Bearer <token>` when a token is configured. Enter the token in
-the dashboard to load protected API data and acknowledge alerts. The server
-speaks plain HTTP: only bind it to a trusted isolated network, or place it
-behind an HTTPS-terminating reverse proxy before remote use. Never expose the
-built-in HTTP server directly to the public internet. The token is a single
-shared secret, not a replacement for user authentication, HTTPS, or a real
-deployment's access controls.
+Open `http://127.0.0.1:8080`. For a temporary database and alternate port:
 
-Optional settings:
+```sh
+ZTN_PORT=8091 ZTN_DB_PATH=/tmp/ztna-prototype.db \
+  ZTN_ADMIN_USERNAME='network-admin' \
+  ZTN_ADMIN_PASSWORD='use-a-unique-password-of-at-least-12-characters' \
+  python3 -m ztna
+```
+
+The server binds to loopback by default. A fresh database requires both
+`ZTN_ADMIN_USERNAME` and `ZTN_ADMIN_PASSWORD`; no default credentials or
+registration flow exists. Initial credentials are not used to overwrite an
+existing administrator. Passwords are stored as salted scrypt hashes.
+
+### Monitor Suricata EVE logs
+
+Configure Suricata on a sensor that monitors a network you are authorized to
+observe, and enable its `eve-log` JSON output. Run this app on the same host,
+or make the log available to it through an approved, read-only local mount.
+Then set:
+
+```sh
+export ZTN_SURICATA_EVE_PATH=/var/log/suricata/eve.json
+export ZTN_SURICATA_POLL_SECONDS=2
+export ZTN_EGRESS_ALERT_BYTES=100000000
+python3 -m ztna
+```
+
+The application tails appended JSON lines, resumes from a SQLite-persisted
+cursor after restart, and handles file replacement or truncation. It retains
+normalized event metadata rather than raw EVE records. Suricata `alert` and
+`anomaly` events become security alerts; `flow` events at or above
+`ZTN_EGRESS_ALERT_BYTES` generate high-egress alerts. The dashboard reports
+whether the configured file is currently readable and shows recent events.
+This integration is passive: it does not start Suricata, configure packet
+capture, block traffic, or treat a configured-but-unreadable file as
+connected.
+
+For a sensor that cannot share a local file, the application also exposes a
+dedicated authenticated HTTPS ingestion endpoint. Set an independent,
+high-entropy `ZTN_INGEST_TOKEN` (do not reuse the administrator API token) on
+the application, then configure an approved log forwarder to POST each EVE
+JSON record to `/api/ingest/suricata` with
+`Authorization: Bearer <ZTN_INGEST_TOKEN>`. The endpoint accepts one JSON
+object per request, deduplicates identical records, and grants no dashboard or
+administrative access. Use HTTPS and a trusted certificate for any traffic
+outside loopback. The app considers this source active only when it has
+received an authenticated event within the last five minutes.
+
+`GET /api/integrations` reports the other integration points honestly as
+disconnected. OPNsense, Splunk, and Keycloak configuration variables alone do
+not make those connectors operational.
+
+### Other integration points
+
+These settings are used only to report whether the values have been supplied;
+the application does **not** make API requests to these products yet.
+
+| Product | Readiness variables | What remains to connect it |
+|---|---|---|
+| OPNsense | `ZTN_OPNSENSE_URL`, `ZTN_OPNSENSE_API_KEY`, `ZTN_OPNSENSE_API_SECRET` | Implement and verify an authenticated, read-only firewall event/rule adapter before showing live status or applying changes. |
+| Splunk | `ZTN_SPLUNK_HEC_URL`, `ZTN_SPLUNK_HEC_TOKEN` | Implement a TLS-verified HEC output or input adapter, with bounded retries and secret-safe diagnostics. |
+| Keycloak | `ZTN_KEYCLOAK_ISSUER`, `ZTN_KEYCLOAK_CLIENT_ID`, `ZTN_KEYCLOAK_CLIENT_SECRET` | Implement OIDC discovery, signature/audience/issuer validation, and identity mapping; local administrator login remains the active authentication method. |
+| Suricata | `ZTN_SURICATA_EVE_PATH` | This is the implemented integration: a local read-only EVE JSON file tailer. Configure the sensor and access controls separately. |
+
+Do not set credentials for the unimplemented adapters unless you have an
+operational reason to keep them in the hosting secret store.
+
+## Environment variables
 
 | Variable | Default | Purpose |
-| --- | --- | --- |
-| `ZTN_HOST` | `127.0.0.1` | Address to bind; non-loopback requires a 32-character token |
-| `ZTN_PORT` | `8080` | HTTP port |
-| `ZTN_DB_PATH` | `data/ztna.db` | SQLite database path |
-| `ZTN_API_TOKEN` | unset | Bearer token required for API requests when set |
-| `ZTN_EGRESS_ALERT_BYTES` | `100000000` | Outbound byte threshold for a high-egress alert |
+|---|---|---|
+| `ZTN_HOST` | `127.0.0.1`, or `0.0.0.0` when `PORT` is set | Bind address |
+| `ZTN_PORT` | `PORT`, otherwise `8080` | Local HTTP port; hosting platforms can provide `PORT` |
+| `ZTN_DB_PATH` | `data/ztna.db` | SQLite database location |
+| `ZTN_API_TOKEN` | unset | Optional shared bearer token; at least 32 non-whitespace ASCII characters |
+| `ZTN_INGEST_TOKEN` | unset | Separate 32+ character token for authenticated remote Suricata event ingestion |
+| `ZTN_COOKIE_SECURE` | unset | Set to `1` behind an HTTPS-terminating reverse proxy; required for non-loopback binds |
+| `ZTN_ADMIN_USERNAME` | unset | Initial administrator username |
+| `ZTN_ADMIN_PASSWORD` | unset | Initial administrator password, 12–256 characters |
+| `ZTN_ADMIN_EMAIL` | unset | Optional recovery email |
+| `ZTN_SMTP_HOST` | unset | SMTP server for password recovery |
+| `ZTN_SMTP_PORT` | `587` or `465` | SMTP port; default depends on TLS mode |
+| `ZTN_SMTP_FROM` | unset | SMTP sender |
+| `ZTN_SMTP_USERNAME` / `ZTN_SMTP_PASSWORD` | unset | Optional SMTP credentials; configure as a pair |
+| `ZTN_SMTP_SSL` | unset | `1` for implicit TLS |
+| `ZTN_SMTP_STARTTLS` | enabled unless implicit TLS | `0` to disable STARTTLS |
+| `ZTN_EGRESS_ALERT_BYTES` | `100000000` | Egress threshold, in bytes, for submitted telemetry and Suricata flow events |
+| `ZTN_SURICATA_EVE_PATH` | unset | Local Suricata EVE JSON file to tail |
+| `ZTN_SURICATA_POLL_SECONDS` | `2` | EVE file polling interval; `0.1`–`300` seconds |
+
+For remote use, provide HTTPS at a trusted reverse proxy or hosting platform.
+The built-in server itself is plain HTTP and must not be exposed directly to
+the public internet. When binding beyond loopback, configure both a strong
+`ZTN_API_TOKEN` and `ZTN_COOKIE_SECURE=1`. The bearer token is a shared
+administrator-level secret, not a scoped identity system.
 
 ## API
 
-All request and response bodies use JSON. Create records and submit telemetry
-with `Content-Type: application/json`.
-
-When `ZTN_API_TOKEN` is set, include `Authorization: Bearer <token>` with each
-API request, including the examples below.
+All JSON write requests require `Content-Type: application/json`. Protected
+endpoints accept the administrator session cookie or, when configured,
+`Authorization: Bearer <ZTN_API_TOKEN>`. `GET /api/health` and
+`GET /api/auth/status` are public. The API token grants broad operator access;
+keep it secret and rotate it by changing the environment variable.
+`POST /api/ingest/suricata` is intentionally separate: it accepts only
+`ZTN_INGEST_TOKEN` and does not accept administrator cookies or `ZTN_API_TOKEN`.
 
 | Method and path | Purpose |
-| --- | --- |
-| `GET /api/health` | Liveness and service name |
-| `GET /api/summary` | Identity, device, alert, and recent-flow counts |
-| `GET /api/policies` | Active policy configuration |
-| `GET /api/identities`, `POST /api/identities` | List or register an identity |
-| `GET /api/devices`, `POST /api/devices` | List or register a device and posture |
-| `POST /api/access/decisions` | Evaluate access using identity, device, resource, and policy |
-| `POST /api/telemetry` | Ingest one network-flow event and run detections |
-| `GET /api/alerts` | Review generated alerts |
-| `POST /api/alerts/{id}/ack` | Acknowledge an alert |
-| `GET /api/audit` | Review recent audit events |
+|---|---|
+| `GET /api/health` | Public liveness check |
+| `GET /api/auth/status` | Public administrator/session and recovery status |
+| `POST /api/auth/login`, `POST /api/auth/logout` | Start/end administrator session |
+| `GET /api/auth/account`, `GET /api/auth/events` | Administrator account and recent authentication events |
+| `POST /api/auth/update-email`, `POST /api/auth/change-password` | Manage recovery email or password |
+| `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Email OTP recovery |
+| `GET /api/summary` | Dashboard counts |
+| `GET /api/identities`, `POST /api/identities` | List/create identities |
+| `PATCH /api/identities/{id}` | Update identity details or deactivate/reactivate it |
+| `POST /api/identities/{id}/access` | Update a role and department assignment |
+| `GET /api/devices`, `POST /api/devices` | List/enroll devices |
+| `PATCH /api/devices/{id}` | Update posture or deactivate/reactivate a device |
+| `GET /api/policies`, `POST /api/policies` | List/create persistent access policies |
+| `PATCH /api/policies/{id}`, `DELETE /api/policies/{id}` | Update/disable or remove an access policy |
+| `GET /api/roles` | List available roles |
+| `GET /api/network/segments`, `POST /api/network/segments` | List/create non-overlapping department CIDRs |
+| `GET /api/network/firewall-rules`, `POST /api/network/firewall-rules` | List/create firewall simulation rules |
+| `POST /api/access/decisions` | Evaluate identity, device, resource, and policy |
+| `POST /api/telemetry`, `GET /api/flows` | Submit telemetry and view recent submitted flows |
+| `POST /api/ingest/suricata` | Ingest one authenticated Suricata EVE JSON record using `ZTN_INGEST_TOKEN` |
+| `GET /api/network/events` | View recent normalized Suricata EVE events |
+| `GET /api/ingestion/status`, `GET /api/integrations` | Read sensor ingestion and integration status |
+| `GET /api/alerts`, `POST /api/alerts/{id}/ack` | List and acknowledge detections |
+| `GET /api/decisions`, `GET /api/audit` | Read access decisions and audit events |
 
-Example:
+Example identity registration:
 
 ```sh
 curl -sS -X POST http://127.0.0.1:8080/api/identities \
@@ -72,32 +203,87 @@ curl -sS -X POST http://127.0.0.1:8080/api/identities \
   -d '{"name":"Alex Operator","email":"alex@example.test","role":"analyst"}'
 ```
 
-Use the returned identity `id` to register a device:
+### Access policy behavior
+
+`config/policies.json` seeds policy rows the first time a database is
+initialized. Thereafter, policy changes are stored in SQLite and survive
+restarts; edits to the JSON seed file do not overwrite existing database
+policies. Access is denied when the identity is inactive, the device is
+inactive or has unacceptable posture, or no enabled allow policy matches.
+Matching deny rules take precedence.
+
+Department firewall rules are a policy simulator. Traffic crossing configured
+department segments is denied unless an enabled matching allow rule exists;
+the simulator does not alter traffic or configure a real firewall.
+
+## Database and backups
+
+SQLite tables include identities, devices, access policies, department
+segments, firewall simulation rules, access decisions, submitted telemetry,
+normalized network events, security alerts, flow alerts, authentication
+events, administrator state, system configuration, and audit events. Schema
+initialization applies additive migrations to existing databases.
+
+Back up a live database using SQLite's online backup API:
 
 ```sh
-curl -sS -X POST http://127.0.0.1:8080/api/devices \
-  -H 'Content-Type: application/json' \
-  -d '{"identity_id":"IDENTITY_ID","compliant":true,"encrypted":true,"risk_score":12}'
+python3 -c 'import sqlite3; source=sqlite3.connect("data/ztna.db"); target=sqlite3.connect("ztna-backup.db"); source.backup(target); target.close(); source.close()'
 ```
 
-Access is granted only when the identity is active, its device belongs to it
-and is compliant, encrypted, below the configured risk ceiling, and an
-explicit policy allows the requested role/resource. Missing identities,
-devices, or matching policies are denied. Decisions and write operations are
-recorded in the audit log.
+Keep backups encrypted and access-restricted. Test restores before relying on
+them. The application does not currently schedule backups or implement
+retention/archival policies for high-volume event data.
 
-Telemetry currently detects denied network flows and outbound volume at or
-above `ZTN_EGRESS_ALERT_BYTES`. This threshold-based detection is illustrative;
-it is not a substitute for tuned detections or investigation.
+## Render deployment
 
-## Policies
+The repository includes `render.yaml` for a paid Render web service and
+persistent disk. The service uses the assigned `PORT`, binds to `0.0.0.0`,
+sets secure cookies for HTTPS, and checks `/api/health`. The blueprint
+generates the API token, remote ingestion token, and initial administrator
+password; provide the administrator username during blueprint setup. Add SMTP variables in the
+Render dashboard if password recovery is needed.
 
-Policies are read from `config/policies.json` on startup. A policy explicitly
-matches a resource and one or more roles. No matching allow policy means deny.
-Restart the service after changing the policy file.
+Deploy using the Render Blueprint flow and review generated secrets in the
+service's environment settings. Confirm the health check succeeds, then sign
+in with the configured username and generated password. Keep the SQLite path
+on the mounted disk (`/var/data/ztna.db`) and back it up separately.
 
-## Tests
+Render's free web-service filesystem is ephemeral and cannot satisfy this
+blueprint's persistent SQLite requirement. For production, also configure
+team access controls, secret rotation, backups, monitoring, log retention,
+network restrictions, and a vetted HTTPS front end. A Suricata EVE file on a
+private/on-premises sensor is not automatically available to a Render service;
+secure remote log forwarding is not implemented here.
+
+## Testing
 
 ```sh
 python3 -m unittest discover -s tests -v
+python3 -m compileall -q ztna tests
 ```
+
+Tests cover authentication and recovery, authorization, policy and identity
+lifecycle, device posture, segmentation, telemetry, alerting and
+acknowledgement, schema migration, API endpoints, and incremental Suricata
+file ingestion.
+
+## Limitations
+
+- This is a starting MVP, not a commercial or production-ready security
+  product; conduct an independent security and operational review before
+  deployment.
+- Only a single administrator account is supported. Application identities
+  and roles are policy inputs, not federated users.
+- Suricata integration is limited to local EVE JSON file tailing and the
+  authenticated HTTPS event-ingest endpoint. No packet capture, remote syslog
+  listener, OPNsense API client, Splunk HEC client, or Keycloak authentication
+  connector is active.
+- Network detections are limited to Suricata alert/anomaly events and a
+  configurable flow egress threshold, plus the built-in prototype detections.
+  Detection quality depends on the configured sensor, rules, event quality,
+  and tuning.
+- Firewall decisions are simulated and do not enforce traffic policy.
+- The built-in web server is not a production server; use a trusted HTTPS
+  reverse proxy/platform and restrict administrative access.
+- Database maintenance, high availability, multi-tenant separation, event
+  retention, and automated backup/restore workflows remain future work.

@@ -2,3 +2,9 @@ __pycache__/
 *.py[cod]
 /data/
 .venv/
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal

@@ -19,6 +19,9 @@ class Storage:
         self.lock = threading.RLock()
         with self.lock:
             self.connection.execute("PRAGMA foreign_keys = ON")
+            self.connection.execute("PRAGMA busy_timeout = 5000")
+            self.connection.execute("PRAGMA journal_mode = WAL")
+            self.connection.execute("PRAGMA synchronous = NORMAL")
             self.connection.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS identities (
@@ -26,6 +29,7 @@ class Storage:
                     name TEXT NOT NULL,
                     email TEXT NOT NULL,
                     role TEXT NOT NULL,
+                    department TEXT NOT NULL DEFAULT 'General',
                     active INTEGER NOT NULL,
                     created_at TEXT NOT NULL
                 );
@@ -35,6 +39,37 @@ class Storage:
                     compliant INTEGER NOT NULL,
                     encrypted INTEGER NOT NULL,
                     risk_score INTEGER NOT NULL,
+                    active INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS security_alerts (
+                    id TEXT PRIMARY KEY,
+                    source TEXT NOT NULL,
+                    rule TEXT NOT NULL,
+                    severity TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    details TEXT NOT NULL,
+                    acknowledged INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL,
+                    acknowledged_at TEXT
+                );
+                CREATE TABLE IF NOT EXISTS network_segments (
+                    id TEXT PRIMARY KEY,
+                    department TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                    cidr TEXT NOT NULL UNIQUE,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS firewall_rules (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    source_department TEXT NOT NULL,
+                    destination_department TEXT NOT NULL,
+                    protocol TEXT NOT NULL,
+                    destination_port INTEGER,
+                    roles TEXT NOT NULL,
+                    effect TEXT NOT NULL,
+                    priority INTEGER NOT NULL,
+                    enabled INTEGER NOT NULL DEFAULT 1,
                     created_at TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS decisions (
@@ -57,6 +92,11 @@ class Storage:
                     allowed INTEGER NOT NULL,
                     identity_id TEXT,
                     device_id TEXT,
+                    dst_port INTEGER,
+                    source_segment TEXT,
+                    destination_segment TEXT,
+                    policy_allowed INTEGER,
+                    policy_reason TEXT,
                     created_at TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS alerts (
@@ -75,30 +115,287 @@ class Storage:
                     detail TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS access_policies (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    resource TEXT NOT NULL,
+                    roles TEXT NOT NULL,
+                    effect TEXT NOT NULL,
+                    priority INTEGER NOT NULL DEFAULT 100,
+                    enabled INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS system_config (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS auth_events (
+                    id TEXT PRIMARY KEY,
+                    event_type TEXT NOT NULL,
+                    success INTEGER NOT NULL,
+                    remote_addr TEXT NOT NULL,
+                    occurred_at REAL NOT NULL,
+                    created_at TEXT NOT NULL,
+                    details TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS network_events (
+                    id TEXT PRIMARY KEY,
+                    source_id TEXT NOT NULL UNIQUE,
+                    source TEXT NOT NULL DEFAULT 'suricata_file',
+                    event_type TEXT NOT NULL,
+                    event_time TEXT,
+                    src_ip TEXT,
+                    dest_ip TEXT,
+                    src_port INTEGER,
+                    dest_port INTEGER,
+                    protocol TEXT,
+                    app_protocol TEXT,
+                    signature TEXT,
+                    category TEXT,
+                    severity INTEGER,
+                    bytes_toserver INTEGER,
+                    bytes_toclient INTEGER,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS admin_user (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                    email TEXT NOT NULL DEFAULT '',
+                    password_salt BLOB NOT NULL,
+                    password_hash BLOB NOT NULL,
+                    created_at TEXT NOT NULL
+                );
                 """
             )
+            self.connection.executescript(
+                """
+                CREATE INDEX IF NOT EXISTS idx_auth_events_ip_time
+                    ON auth_events(remote_addr, occurred_at);
+                CREATE INDEX IF NOT EXISTS idx_access_policies_resource_enabled
+                    ON access_policies(resource, enabled);
+                CREATE INDEX IF NOT EXISTS idx_alerts_created
+                    ON alerts(created_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_security_alerts_created
+                    ON security_alerts(created_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_network_events_created
+                    ON network_events(created_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_network_events_src
+                    ON network_events(src_ip, created_at DESC);
+                """
+            )
+            admin_columns = {
+                row["name"] for row in self.connection.execute(
+                    "PRAGMA table_info(admin_user)"
+                ).fetchall()
+            }
+            if "email" not in admin_columns:
+                self.connection.execute(
+                    "ALTER TABLE admin_user ADD COLUMN email TEXT NOT NULL DEFAULT ''"
+                )
+                self.connection.commit()
+            identity_columns = {
+                row["name"] for row in self.connection.execute(
+                    "PRAGMA table_info(identities)"
+                ).fetchall()
+            }
+            if "department" not in identity_columns:
+                self.connection.execute(
+                    "ALTER TABLE identities ADD COLUMN department TEXT NOT NULL DEFAULT 'General'"
+                )
+            device_columns = {
+                row["name"] for row in self.connection.execute(
+                    "PRAGMA table_info(devices)"
+                ).fetchall()
+            }
+            if "active" not in device_columns:
+                self.connection.execute(
+                    "ALTER TABLE devices ADD COLUMN active INTEGER NOT NULL DEFAULT 1"
+                )
+            telemetry_columns = {
+                row["name"] for row in self.connection.execute(
+                    "PRAGMA table_info(telemetry)"
+                ).fetchall()
+            }
+            telemetry_migrations = {
+                "dst_port": "INTEGER",
+                "source_segment": "TEXT",
+                "destination_segment": "TEXT",
+                "policy_allowed": "INTEGER",
+                "policy_reason": "TEXT",
+            }
+            for name, column_type in telemetry_migrations.items():
+                if name not in telemetry_columns:
+                    self.connection.execute(
+                        f"ALTER TABLE telemetry ADD COLUMN {name} {column_type}"
+                    )
+            network_event_columns = {
+                row["name"] for row in self.connection.execute(
+                    "PRAGMA table_info(network_events)"
+                ).fetchall()
+            }
+            if "source" not in network_event_columns:
+                self.connection.execute(
+                    "ALTER TABLE network_events ADD COLUMN source TEXT NOT NULL DEFAULT 'suricata_file'"
+                )
+            self.connection.commit()
+
+    def admin_exists(self):
+        with self.lock:
+            return self.connection.execute(
+                "SELECT 1 FROM admin_user WHERE id = 1"
+            ).fetchone() is not None
+
+    def create_admin(self, username, email, salt, password_hash, created_at):
+        with self.lock:
+            if self.connection.execute(
+                "SELECT 1 FROM admin_user WHERE id = 1"
+            ).fetchone():
+                return False
+            self.connection.execute(
+                "INSERT INTO admin_user "
+                "(id, username, email, password_salt, password_hash, created_at) "
+                "VALUES (1, ?, ?, ?, ?, ?)",
+                (username, email, salt, password_hash, created_at),
+            )
+            self.connection.commit()
+        return True
+
+    def get_admin(self):
+        with self.lock:
+            row = self.connection.execute(
+                "SELECT username, email, password_salt, password_hash FROM admin_user WHERE id = 1"
+            ).fetchone()
+        return self._record(row)
+
+    def set_admin_email(self, email):
+        with self.lock:
+            cursor = self.connection.execute(
+                "UPDATE admin_user SET email = ? WHERE id = 1",
+                (email,),
+            )
+            self.connection.commit()
+        return cursor.rowcount > 0
+
+    def reset_admin_password(self, salt, password_hash):
+        with self.lock:
+            cursor = self.connection.execute(
+                "UPDATE admin_user SET password_salt = ?, password_hash = ? WHERE id = 1",
+                (salt, password_hash),
+            )
+            self.connection.commit()
+        return cursor.rowcount > 0
 
     @staticmethod
     def _record(row):
         if row is None:
             return None
         record = dict(row)
-        for field in ("active", "compliant", "encrypted", "allowed", "acknowledged"):
-            if field in record:
+        for field in (
+            "active", "compliant", "encrypted", "allowed", "acknowledged",
+            "policy_allowed", "enabled",
+        ):
+            if field in record and record[field] is not None:
                 record[field] = bool(record[field])
         return record
 
     def create_identity(self, identity):
         with self.lock:
             self.connection.execute(
-                "INSERT INTO identities VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO identities "
+                "(id, name, email, role, department, active, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (
                     identity["id"], identity["name"], identity["email"],
-                    identity["role"], int(identity["active"]), identity["created_at"],
+                    identity["role"], identity["department"], int(identity["active"]),
+                    identity["created_at"],
                 ),
             )
             self.connection.commit()
         return identity
+
+    def update_identity_access(self, identity_id, role, department):
+        with self.lock:
+            cursor = self.connection.execute(
+                "UPDATE identities SET role = ?, department = ? WHERE id = ?",
+                (role, department, identity_id),
+            )
+            if not cursor.rowcount:
+                return None
+            self.connection.commit()
+            row = self.connection.execute(
+                "SELECT * FROM identities WHERE id = ?", (identity_id,)
+            ).fetchone()
+        return self._record(row)
+
+    def update_identity(self, identity):
+        with self.lock:
+            cursor = self.connection.execute(
+                """
+                UPDATE identities
+                SET name = ?, email = ?, role = ?, department = ?, active = ?
+                WHERE id = ?
+                """,
+                (
+                    identity["name"], identity["email"], identity["role"],
+                    identity["department"], int(identity["active"]), identity["id"],
+                ),
+            )
+            if not cursor.rowcount:
+                return None
+            self.connection.commit()
+            row = self.connection.execute(
+                "SELECT * FROM identities WHERE id = ?", (identity["id"],)
+            ).fetchone()
+        return self._record(row)
+
+    def list_network_segments(self):
+        with self.lock:
+            rows = self.connection.execute(
+                "SELECT * FROM network_segments ORDER BY department COLLATE NOCASE"
+            ).fetchall()
+        return [self._record(row) for row in rows]
+
+    def create_network_segment(self, segment):
+        with self.lock:
+            self.connection.execute(
+                "INSERT INTO network_segments VALUES (?, ?, ?, ?)",
+                (segment["id"], segment["department"], segment["cidr"], segment["created_at"]),
+            )
+            self.connection.commit()
+        return segment
+
+    def list_firewall_rules(self):
+        with self.lock:
+            rows = self.connection.execute(
+                "SELECT * FROM firewall_rules ORDER BY priority, created_at"
+            ).fetchall()
+        rules = [self._record(row) for row in rows]
+        for rule in rules:
+            rule["roles"] = json.loads(rule["roles"])
+        return rules
+
+    def create_firewall_rule(self, rule):
+        with self.lock:
+            self.connection.execute(
+                """
+                INSERT INTO firewall_rules (
+                    id, name, source_department, destination_department, protocol,
+                    destination_port, roles, effect, priority, enabled, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    rule["id"], rule["name"], rule["source_department"],
+                    rule["destination_department"], rule["protocol"],
+                    rule["destination_port"],
+                    json.dumps(rule["roles"], separators=(",", ":")),
+                    rule["effect"], rule["priority"], int(rule["enabled"]),
+                    rule["created_at"],
+                ),
+            )
+            self.connection.commit()
+        return rule
 
     def get_identity(self, identity_id):
         with self.lock:
@@ -118,14 +415,41 @@ class Storage:
     def create_device(self, device):
         with self.lock:
             self.connection.execute(
-                "INSERT INTO devices VALUES (?, ?, ?, ?, ?, ?)",
+                """
+                INSERT INTO devices (
+                    id, identity_id, compliant, encrypted, risk_score, active, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
                 (
                     device["id"], device["identity_id"], int(device["compliant"]),
-                    int(device["encrypted"]), device["risk_score"], device["created_at"],
+                    int(device["encrypted"]), device["risk_score"],
+                    int(device.get("active", True)), device["created_at"],
                 ),
             )
             self.connection.commit()
         return device
+
+    def update_device(self, device):
+        with self.lock:
+            cursor = self.connection.execute(
+                """
+                UPDATE devices
+                SET identity_id = ?, compliant = ?, encrypted = ?, risk_score = ?, active = ?
+                WHERE id = ?
+                """,
+                (
+                    device["identity_id"], int(device["compliant"]),
+                    int(device["encrypted"]), device["risk_score"],
+                    int(device["active"]), device["id"],
+                ),
+            )
+            if not cursor.rowcount:
+                return None
+            self.connection.commit()
+            row = self.connection.execute(
+                "SELECT * FROM devices WHERE id = ?", (device["id"],)
+            ).fetchone()
+        return self._record(row)
 
     def get_device(self, device_id):
         with self.lock:
@@ -139,6 +463,188 @@ class Storage:
         with self.lock:
             rows = self.connection.execute(
                 "SELECT * FROM devices ORDER BY created_at DESC"
+            ).fetchall()
+        return [self._record(row) for row in rows]
+
+    def seed_access_policies(self, rules, created_at):
+        with self.lock:
+            seeded = self.connection.execute(
+                "SELECT value FROM system_config WHERE key = 'access_policies_seeded'"
+            ).fetchone()
+            if seeded:
+                return False
+            for rule in rules:
+                self.connection.execute(
+                    """
+                    INSERT INTO access_policies (
+                        id, name, resource, roles, effect, priority, enabled,
+                        created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+                    """,
+                    (
+                        uuid.uuid4().hex,
+                        rule["name"],
+                        rule["resource"],
+                        json.dumps(rule["roles"], separators=(",", ":")),
+                        rule["effect"],
+                        rule.get("priority", 100),
+                        created_at,
+                        created_at,
+                    ),
+                )
+            self.connection.execute(
+                "INSERT INTO system_config (key, value, updated_at) VALUES (?, ?, ?)",
+                ("access_policies_seeded", "1", created_at),
+            )
+            self.connection.commit()
+        return True
+
+    def get_system_config(self, key):
+        with self.lock:
+            row = self.connection.execute(
+                "SELECT value FROM system_config WHERE key = ?", (key,)
+            ).fetchone()
+        return row["value"] if row else None
+
+    def set_system_config(self, key, value, updated_at):
+        with self.lock:
+            self.connection.execute(
+                """
+                INSERT INTO system_config (key, value, updated_at) VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+                """,
+                (key, value, updated_at),
+            )
+            self.connection.commit()
+
+    def list_access_policies(self):
+        with self.lock:
+            rows = self.connection.execute(
+                "SELECT * FROM access_policies ORDER BY priority, created_at, id"
+            ).fetchall()
+        policies = [self._record(row) for row in rows]
+        for policy in policies:
+            policy["roles"] = json.loads(policy["roles"])
+        return policies
+
+    def create_access_policy(self, policy):
+        with self.lock:
+            self.connection.execute(
+                """
+                INSERT INTO access_policies (
+                    id, name, resource, roles, effect, priority, enabled,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    policy["id"], policy["name"], policy["resource"],
+                    json.dumps(policy["roles"], separators=(",", ":")),
+                    policy["effect"], policy["priority"], int(policy["enabled"]),
+                    policy["created_at"], policy["updated_at"],
+                ),
+            )
+            self.connection.commit()
+        return policy
+
+    def get_access_policy(self, policy_id):
+        with self.lock:
+            row = self.connection.execute(
+                "SELECT * FROM access_policies WHERE id = ?", (policy_id,)
+            ).fetchone()
+        policy = self._record(row)
+        if policy:
+            policy["roles"] = json.loads(policy["roles"])
+        return policy
+
+    def update_access_policy(self, policy):
+        with self.lock:
+            cursor = self.connection.execute(
+                """
+                UPDATE access_policies
+                SET name = ?, resource = ?, roles = ?, effect = ?, priority = ?,
+                    enabled = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    policy["name"], policy["resource"],
+                    json.dumps(policy["roles"], separators=(",", ":")),
+                    policy["effect"], policy["priority"], int(policy["enabled"]),
+                    policy["updated_at"], policy["id"],
+                ),
+            )
+            if not cursor.rowcount:
+                return None
+            self.connection.commit()
+        return policy
+
+    def delete_access_policy(self, policy_id):
+        with self.lock:
+            cursor = self.connection.execute(
+                "DELETE FROM access_policies WHERE id = ?", (policy_id,)
+            )
+            self.connection.commit()
+        return cursor.rowcount > 0
+
+    def record_auth_event(self, event_type, success, remote_addr, occurred_at, created_at, details=None):
+        with self.lock:
+            self.connection.execute(
+                """
+                INSERT INTO auth_events (
+                    id, event_type, success, remote_addr, occurred_at, created_at, details
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    uuid.uuid4().hex, event_type, int(success), remote_addr,
+                    occurred_at, created_at,
+                    json.dumps(details or {}, sort_keys=True, separators=(",", ":")),
+                ),
+            )
+            self.connection.commit()
+        return {
+            "event_type": event_type,
+            "success": bool(success),
+            "remote_addr": remote_addr,
+            "occurred_at": occurred_at,
+            "created_at": created_at,
+        }
+
+    def count_recent_login_failures(self, remote_addr, cutoff):
+        with self.lock:
+            row = self.connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM auth_events
+                WHERE remote_addr = ?
+                  AND event_type = 'login_failed'
+                  AND success = 0
+                  AND occurred_at >= ?
+                  AND occurred_at > COALESCE((
+                      SELECT MAX(occurred_at)
+                      FROM auth_events
+                      WHERE remote_addr = ? AND event_type = 'login_success'
+                  ), 0)
+                """,
+                (remote_addr, cutoff, remote_addr),
+            ).fetchone()
+        return row[0]
+
+    def list_auth_events(self, limit=100):
+        with self.lock:
+            rows = self.connection.execute(
+                "SELECT * FROM auth_events ORDER BY occurred_at DESC, rowid DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        events = [self._record(row) for row in rows]
+        for event in events:
+            event["success"] = bool(event["success"])
+            event["details"] = json.loads(event["details"])
+        return events
+
+    def list_decisions(self, limit=100):
+        with self.lock:
+            rows = self.connection.execute(
+                "SELECT * FROM decisions ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                (limit,),
             ).fetchall()
         return [self._record(row) for row in rows]
 
@@ -158,15 +664,75 @@ class Storage:
     def create_flow(self, flow):
         with self.lock:
             self.connection.execute(
-                "INSERT INTO telemetry VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                """
+                INSERT INTO telemetry (
+                    id, src_ip, dst_ip, protocol, bytes_out, bytes_in, allowed,
+                    identity_id, device_id, dst_port, source_segment,
+                    destination_segment, policy_allowed, policy_reason, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
                 (
                     flow["id"], flow["src_ip"], flow["dst_ip"], flow["protocol"],
                     flow["bytes_out"], flow["bytes_in"], int(flow["allowed"]),
-                    flow["identity_id"], flow["device_id"], flow["created_at"],
+                    flow["identity_id"], flow["device_id"], flow["dst_port"],
+                    flow["source_segment"], flow["destination_segment"],
+                    None if flow["policy_allowed"] is None else int(flow["policy_allowed"]),
+                    flow["policy_reason"], flow["created_at"],
                 ),
             )
             self.connection.commit()
         return flow
+
+    def create_network_event(self, event):
+        with self.lock:
+            cursor = self.connection.execute(
+                """
+                INSERT OR IGNORE INTO network_events (
+                    id, source_id, source, event_type, event_time, src_ip, dest_ip,
+                    src_port, dest_port, protocol, app_protocol, signature,
+                    category, severity, bytes_toserver, bytes_toclient, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    event["id"], event["source_id"], event["source"], event["event_type"],
+                    event["event_time"], event["src_ip"], event["dest_ip"],
+                    event["src_port"], event["dest_port"], event["protocol"],
+                    event["app_protocol"], event["signature"], event["category"],
+                    event["severity"], event["bytes_toserver"],
+                    event["bytes_toclient"], event["created_at"],
+                ),
+            )
+            if cursor.rowcount:
+                self.connection.commit()
+        return cursor.rowcount > 0
+
+    def list_network_events(self, limit=100):
+        limit = max(1, min(int(limit), 500))
+        with self.lock:
+            rows = self.connection.execute(
+                "SELECT * FROM network_events ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [self._record(row) for row in rows]
+
+    def network_ingestion_summary(self, source):
+        with self.lock:
+            row = self.connection.execute(
+                """
+                SELECT COUNT(*) AS events, MAX(created_at) AS last_event_at
+                FROM network_events WHERE source = ?
+                """,
+                (source,),
+            ).fetchone()
+        return dict(row)
+
+    def list_flows(self, limit=100):
+        with self.lock:
+            rows = self.connection.execute(
+                "SELECT * FROM telemetry ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [self._record(row) for row in rows]
 
     def create_alert(self, alert):
         with self.lock:
@@ -180,12 +746,40 @@ class Storage:
             self.connection.commit()
         return alert
 
+    def create_security_alert(self, alert):
+        with self.lock:
+            self.connection.execute(
+                """
+                INSERT INTO security_alerts (
+                    id, source, rule, severity, description, details,
+                    acknowledged, created_at, acknowledged_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, NULL)
+                """,
+                (
+                    alert["id"], alert["source"], alert["rule"], alert["severity"],
+                    alert["description"],
+                    json.dumps(alert["details"], sort_keys=True, separators=(",", ":")),
+                    alert["created_at"],
+                ),
+            )
+            self.connection.commit()
+        return alert
+
     def list_alerts(self):
         with self.lock:
-            rows = self.connection.execute(
+            flow_rows = self.connection.execute(
                 "SELECT * FROM alerts ORDER BY created_at DESC"
             ).fetchall()
-        return [self._record(row) for row in rows]
+            security_rows = self.connection.execute(
+                "SELECT * FROM security_alerts ORDER BY created_at DESC"
+            ).fetchall()
+        alerts = [self._record(row) for row in flow_rows]
+        for row in security_rows:
+            alert = self._record(row)
+            alert["details"] = json.loads(alert.pop("details"))
+            alert["flow_id"] = None
+            alerts.append(alert)
+        return sorted(alerts, key=lambda alert: alert["created_at"], reverse=True)
 
     def acknowledge_alert(self, alert_id):
         acknowledged_at = utc_now()
@@ -194,13 +788,26 @@ class Storage:
                 "UPDATE alerts SET acknowledged = 1, acknowledged_at = ? WHERE id = ?",
                 (acknowledged_at, alert_id),
             )
-            if cursor.rowcount == 0:
+            if cursor.rowcount:
+                self.connection.commit()
+                row = self.connection.execute(
+                    "SELECT * FROM alerts WHERE id = ?", (alert_id,)
+                ).fetchone()
+                return self._record(row)
+            cursor = self.connection.execute(
+                "UPDATE security_alerts SET acknowledged = 1, acknowledged_at = ? WHERE id = ?",
+                (acknowledged_at, alert_id),
+            )
+            if not cursor.rowcount:
                 return None
             self.connection.commit()
             row = self.connection.execute(
-                "SELECT * FROM alerts WHERE id = ?", (alert_id,)
+                "SELECT * FROM security_alerts WHERE id = ?", (alert_id,)
             ).fetchone()
-        return self._record(row)
+        alert = self._record(row)
+        alert["details"] = json.loads(alert["details"])
+        alert["flow_id"] = None
+        return alert
 
     def add_audit(self, action, detail):
         event = {
@@ -233,6 +840,14 @@ class Storage:
             timespec="seconds"
         )
         with self.lock:
+            telemetry_count = self.connection.execute(
+                "SELECT COUNT(*) FROM telemetry WHERE created_at >= ?",
+                (cutoff,),
+            ).fetchone()[0]
+            network_event_count = self.connection.execute(
+                "SELECT COUNT(*) FROM network_events WHERE created_at >= ?",
+                (cutoff,),
+            ).fetchone()[0]
             return {
                 "identities": self.connection.execute(
                     "SELECT COUNT(*) FROM identities"
@@ -241,12 +856,12 @@ class Storage:
                     "SELECT COUNT(*) FROM devices"
                 ).fetchone()[0],
                 "open_alerts": self.connection.execute(
-                    "SELECT COUNT(*) FROM alerts WHERE acknowledged = 0"
+                    "SELECT (SELECT COUNT(*) FROM alerts WHERE acknowledged = 0) + "
+                    "(SELECT COUNT(*) FROM security_alerts WHERE acknowledged = 0)"
                 ).fetchone()[0],
-                "flows_24h": self.connection.execute(
-                    "SELECT COUNT(*) FROM telemetry WHERE created_at >= ?",
-                    (cutoff,),
-                ).fetchone()[0],
+                "flows_24h": telemetry_count,
+                "network_events_24h": network_event_count,
+                "network_records_24h": telemetry_count + network_event_count,
             }
 
     def close(self):

@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: zero-trust-network-console
+    runtime: python
+    plan: starter
+    buildCommand: python -m compileall -q ztna
+    startCommand: python -m ztna
+    healthCheckPath: /api/health
+    disk:
+      name: ztna-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: ZTN_HOST
+        value: 0.0.0.0
+      - key: ZTN_COOKIE_SECURE
+        value: "1"
+      - key: ZTN_DB_PATH
+        value: /var/data/ztna.db
+      - key: ZTN_ADMIN_USERNAME
+        sync: false
+      - key: ZTN_ADMIN_PASSWORD
+        generateValue: true
+      - key: ZTN_API_TOKEN
+        generateValue: true
+      - key: ZTN_INGEST_TOKEN
+        generateValue: true

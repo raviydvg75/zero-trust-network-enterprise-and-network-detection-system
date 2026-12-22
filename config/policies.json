@@ -4,13 +4,39 @@
     {
       "name": "analyst-read-dashboard",
       "resource": "dashboard",
-      "roles": ["analyst", "admin"],
+      "roles": [
+        "employee",
+        "analyst",
+        "department_admin",
+        "directory_admin",
+        "network_admin",
+        "security_admin",
+        "admin"
+      ],
       "effect": "allow"
     },
     {
       "name": "admin-manage-network",
       "resource": "network-management",
       "roles": ["admin"],
+      "effect": "allow"
+    },
+    {
+      "name": "directory-administrator-only",
+      "resource": "active_directory",
+      "roles": ["directory_admin"],
+      "effect": "allow"
+    },
+    {
+      "name": "network-administrator-only",
+      "resource": "network_configuration",
+      "roles": ["network_admin"],
+      "effect": "allow"
+    },
+    {
+      "name": "security-administrator-only",
+      "resource": "role_management",
+      "roles": ["security_admin"],
       "effect": "allow"
     }
   ]

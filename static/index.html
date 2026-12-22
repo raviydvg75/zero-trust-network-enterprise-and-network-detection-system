@@ -3,102 +3,1321 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ZTNA | Network Security Console</title>
+  <meta name="theme-color" content="#f6f7f9">
+  <title>Sentinel Zero | Network Security Console</title>
   <style>
-    :root { color-scheme: dark; font: 15px/1.5 system-ui, sans-serif; background: #0d1117; color: #e6edf3; }
+    :root {
+      color-scheme: light;
+      font: 14px/1.55 Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f6f7f9;
+      color: #202938;
+      --panel: #ffffff;
+      --panel-raised: #f8fafc;
+      --border: #e2e6ec;
+      --muted: #6b7280;
+      --accent: #0f766e;
+      --blue: #315da8;
+      --red: #b42332;
+      --amber: #946200;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; }
-    header { padding: 1.2rem max(1rem, calc((100% - 1120px) / 2)); border-bottom: 1px solid #30363d; background: #161b22; }
-    header h1 { margin: 0; font-size: 1.25rem; } header p { margin: .25rem 0 0; color: #8b949e; }
-    main { max-width: 1120px; margin: auto; padding: 1.5rem 1rem 3rem; }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: .8rem; }
-    .card, section { border: 1px solid #30363d; border-radius: 8px; background: #161b22; }
-    .card { padding: 1rem; } .card span { display: block; color: #8b949e; } .card strong { font-size: 1.6rem; }
-    .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 1rem; margin-top: 1rem; }
-    section { padding: 1rem; overflow: hidden; } h2 { margin: 0 0 .75rem; font-size: 1.05rem; }
-    table { width: 100%; border-collapse: collapse; font-size: .88rem; } th, td { padding: .55rem .4rem; border-bottom: 1px solid #30363d; text-align: left; vertical-align: top; }
-    th { color: #8b949e; font-weight: 500; } td { overflow-wrap: anywhere; }
-    .muted { color: #8b949e; } .badge { border-radius: 999px; padding: .1rem .5rem; background: #30363d; }
-    .high, .denied { color: #ff7b72; } .medium { color: #d29922; } .ok { color: #3fb950; }
-    button { border: 1px solid #484f58; border-radius: 6px; background: #21262d; color: #e6edf3; padding: .35rem .65rem; cursor: pointer; }
-    button:hover { background: #30363d; } .toolbar { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; justify-content:space-between; margin: 0 0 1rem; }
-    .token { display:flex; gap:.4rem; } input { min-width:12rem; border:1px solid #484f58; border-radius:6px; background:#0d1117; color:#e6edf3; padding:.35rem .55rem; }
-    #error { color: #ff7b72; min-height: 1.5em; } .empty { color:#8b949e; text-align:center; }
-    @media (max-width: 520px) { main { padding: 1rem .65rem 2rem; } section { padding: .7rem; } table { font-size: .8rem; } }
+    body { margin: 0; min-height: 100vh; background: #f6f7f9; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+    :focus-visible { outline:2px solid #0f766e; outline-offset:2px; }
+    .shell { max-width: 1280px; margin: auto; padding: 0 24px 40px; }
+    .topbar { height: 64px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border); }
+    .brand { display:flex; gap:10px; align-items:center; font-weight:650; letter-spacing:0; }
+    .brand-mark { width:32px; height:32px; display:grid; place-items:center; border-radius:8px; color:#fff; background:#0f766e; font-weight:700; }
+    .top-actions { display:flex; align-items:center; gap:10px; }
+    .connection { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; margin-right:12px; }
+    .dot { width:7px; height:7px; border-radius:50%; background:#9ca3af; transition:background .2s ease; }
+    .dot.live { background:var(--accent); }
+    .icon-button, .button { border:1px solid #d5dae2; color:#263244; background:#fff; border-radius:7px; padding:8px 11px; transition:background .16s ease, border-color .16s ease, transform .16s ease; }
+    .icon-button:hover, .button:hover { border-color:#aab4c2; background:#f6f8fa; transform:translateY(-1px); }
+    button:disabled { cursor:not-allowed; opacity:.5; transform:none !important; }
+    .button.primary { color:#fff; background:var(--accent); border-color:var(--accent); font-weight:600; }
+    .button.primary:hover { background:#0b625c; }
+    .button.small { padding:5px 9px; font-size:12px; }
+    .intro { padding:22px 0 16px; display:flex; justify-content:space-between; align-items:end; gap:20px; }
+    .eyebrow { display:none; }
+    h1 { font-size:clamp(22px,3vw,28px); letter-spacing:-.035em; margin:0 0 3px; font-weight:700; line-height:1.2; }
+    .intro p { color:var(--muted); margin:0; }
+    .updated { color:var(--muted); font-size:12px; text-align:right; }
+    .metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+    .metric, .panel { background:var(--panel); border:1px solid var(--border); border-radius:10px; }
+    .metric { padding:14px 16px; }
+    .metric-label { color:var(--muted); font-size:12px; }
+    .metric-value { display:flex; align-items:baseline; gap:8px; margin-top:4px; font-size:26px; line-height:1.2; font-weight:650; letter-spacing:-.025em; font-variant-numeric:tabular-nums; }
+    .metric-note { font-size:10px; color:var(--muted); font-weight:400; letter-spacing:0; }
+    .layout { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(320px,.75fr); gap:12px; margin-top:12px; align-items:start; }
+    .stack { display:grid; gap:12px; min-width:0; }
+    .panel { padding:16px; min-width:0; }
+    .panel-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
+    h2 { font-size:14px; margin:0; letter-spacing:-.01em; font-weight:650; }
+    .subheading { color:var(--muted); font-size:11px; margin-top:2px; }
+    .section-label { color:#7790ab; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.13em; margin:0 0 12px; }
+    .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+    .field, select, input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="search"], input[type="url"] {
+      width:100%; min-width:0; color:#202938; border:1px solid #d5dae2; border-radius:7px; padding:8px 9px; outline:none; background:#fff;
+    }
+    .field:focus, select:focus, input:focus { border-color:#0f766e; box-shadow:0 0 0 2px #0f766e1a; }
+    select option { background:#fff; }
+    label { display:block; font-size:11px; color:#4b5563; margin-bottom:5px; }
+    .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .form-grid .wide { grid-column:1/-1; }
+    .check-row { display:flex; flex-wrap:wrap; gap:16px; align-items:center; min-height:38px; }
+    .check { display:flex; gap:8px; align-items:center; color:#4b5563; font-size:12px; }
+    .check input { accent-color:var(--accent); }
+    form .button { margin-top:12px; }
+    .table-wrap { width:100%; overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:12px; }
+    th { color:#6b7280; text-transform:uppercase; letter-spacing:.06em; font-size:9px; font-weight:600; text-align:left; }
+    th,td { padding:9px 8px; border-bottom:1px solid #eef0f3; vertical-align:middle; }
+    tbody tr { transition:background .14s ease; }
+    tbody tr:hover { background:#f8fafb; }
+    tr:last-child td { border-bottom:0; }
+    td { color:#374151; overflow-wrap:anywhere; }
+    .secondary { display:block; color:#6b7280; font-size:10px; }
+    .pill { display:inline-flex; align-items:center; gap:5px; padding:2px 6px; border:1px solid #e2e6ec; border-radius:5px; font-size:10px; white-space:nowrap; color:#4b5563; }
+    .pill.good { color:#116b5e; border-color:#b9ddd5; background:#f0f8f6; }
+    .pill.warn { color:#805600; border-color:#ead9af; background:#fffaf0; }
+    .pill.bad { color:#a51e2d; border-color:#edc4c9; background:#fff5f6; }
+    .pill.info { color:#315da8; border-color:#c8d5eb; background:#f5f8fd; }
+    .empty { color:#6b7280; text-align:center; padding:18px 10px; font-size:12px; }
+    .search { flex:1 1 155px; }
+    .filter { width:auto; min-width:115px; }
+    .policy-list { display:grid; gap:8px; }
+    .policy { border:1px solid #eef0f3; border-radius:7px; background:#fff; padding:9px 10px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    .policy strong { font-size:12px; display:block; }
+    .policy span { color:var(--muted); font-size:11px; }
+    .policy-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:5px; }
+    .policy-edit, .record-edit { display:grid; gap:8px; padding:10px; min-width:220px; border:1px solid var(--border); border-radius:7px; background:#fff; }
+    .policy-edit { position:absolute; z-index:2; right:0; top:24px; width:min(360px,75vw); box-shadow:0 6px 20px #1720331a; }
+    .policy details { position:relative; }
+    .policy details summary { color:var(--blue); cursor:pointer; font-size:11px; }
+    .record-edit { margin-top:6px; min-width:180px; }
+    .record-edit input { padding:6px; }
+    .integration-list { display:grid; gap:8px; }
+    .integration-item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid #eef0f3; }
+    .integration-item:last-child { border-bottom:0; }
+    .integration-item strong { display:block; font-size:12px; }
+    .integration-detail { color:var(--muted); font-size:10px; }
+    .pagination { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px; color:var(--muted); font-size:11px; }
+    .pagination-actions { display:flex; gap:6px; }
+    .result { margin-top:12px; border:1px solid var(--border); background:#f8fafc; border-radius:8px; padding:11px; display:none; }
+    .result.visible { display:block; animation:fade-in .2s ease both; }
+    .result.allowed { border-color:#b9ddd5; }
+    .result.denied { border-color:#edc4c9; }
+    .result-title { font-weight:700; }
+    .result.allowed .result-title { color:var(--accent); }
+    .result.denied .result-title { color:var(--red); }
+    .result-detail { color:var(--muted); font-size:12px; margin-top:3px; }
+    .token-box { display:flex; gap:7px; }
+    .token-box input { width:min(240px,36vw); }
+    #notice { position:fixed; z-index:5; bottom:20px; left:50%; transform:translate(-50%,20px); opacity:0; pointer-events:none; padding:10px 14px; border-radius:8px; border:1px solid #d5dae2; background:#fff; box-shadow:0 4px 16px #1720331a; transition:.2s; max-width:calc(100vw - 32px); }
+    #notice.show { opacity:1; transform:translate(-50%,0); }
+    #notice.error { border-color:#edc4c9; color:#a51e2d; }
+    .audit-list { display:grid; }
+    .audit-item { display:grid; grid-template-columns:8px 1fr; gap:8px; padding:8px 0; border-bottom:1px solid #eef0f3; }
+    .audit-item:last-child { border-bottom:0; }
+    .audit-marker { width:6px;height:6px;margin-top:6px;border-radius:50%;background:#7890b5; }
+    .audit-main { font-size:11px; }
+    .audit-detail { color:var(--muted); font-size:10px; overflow-wrap:anywhere; }
+    .audit-time { color:#6b7280; font-size:10px; margin-top:2px; }
+    .footer { margin-top:16px; text-align:center; color:#6b7280; font-size:10px; }
+    [hidden] { display:none !important; }
+    .auth-screen { min-height:calc(100vh - 105px); display:grid; place-items:center; padding:24px 12px; }
+    .auth-card { width:min(100%,410px); padding:28px; background:#fff; border:1px solid var(--border); border-radius:12px; }
+    .auth-brand { display:flex; align-items:center; gap:10px; margin-bottom:25px; font-size:14px; font-weight:650; }
+    .auth-card h1 { font-size:24px; margin:0 0 6px; letter-spacing:-.03em; }
+    .auth-copy { color:var(--muted); font-size:13px; margin:0 0 22px; }
+    .auth-card .form-grid { grid-template-columns:1fr; gap:14px; }
+    .password-field { position:relative; }
+    .password-field input { padding-right:42px; }
+    .password-toggle { position:absolute; top:50%; right:6px; display:grid; place-items:center; transform:translateY(-50%); padding:6px; border:0; border-radius:5px; background:transparent; color:#687385; line-height:0; }
+    .password-toggle:hover { background:#f1f5f6; color:#263244; }
+    .password-toggle svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .password-toggle .eye-off { display:none; }
+    .password-toggle[aria-pressed="true"] .eye-on { display:none; }
+    .password-toggle[aria-pressed="true"] .eye-off { display:block; }
+    .auth-error { color:var(--red); font-size:12px; min-height:18px; margin-top:12px; }
+    .auth-card .button { width:100%; margin-top:8px; }
+    .auth-link { border:0; background:none; color:var(--blue); padding:6px 0; margin-top:8px; text-decoration:underline; text-underline-offset:2px; }
+    .auth-link:hover { color:#21477f; }
+    .auth-footnote { color:var(--muted); font-size:11px; margin:17px 0 0; text-align:center; }
+    .settings-dialog { width:min(94vw,480px); max-height:90vh; padding:0; overflow:auto; color:inherit; background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:0 20px 60px #17203333; }
+    .settings-dialog::backdrop { background:#17203380; backdrop-filter:blur(2px); }
+    .settings-content { padding:24px; }
+    .settings-header { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
+    .settings-header h1 { font-size:21px; }
+    .settings-section { border-top:1px solid var(--border); margin-top:18px; padding-top:16px; }
+    .settings-section > p { margin:4px 0 12px; color:var(--muted); font-size:12px; }
+    .settings-form .form-grid { grid-template-columns:1fr; gap:12px; }
+    .settings-error { min-height:18px; margin-top:8px; color:var(--red); font-size:12px; }
+    @keyframes enter { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes fade-in { from { opacity:0; } to { opacity:1; } }
+    .topbar { animation:fade-in .3s ease both; }
+    .intro { animation:enter .35s ease both; }
+    .metric { animation:enter .38s ease both; }
+    .metric:nth-child(2) { animation-delay:.04s; }
+    .metric:nth-child(3) { animation-delay:.08s; }
+    .metric:nth-child(4) { animation-delay:.12s; }
+    .layout > .stack > .panel, .layout > aside > .panel { animation:enter .35s ease both; }
+    .layout > .stack > .panel:nth-child(2), .layout > aside > .panel:nth-child(2) { animation-delay:.04s; }
+    .layout > .stack > .panel:nth-child(3), .layout > aside > .panel:nth-child(3) { animation-delay:.08s; }
+    .layout > .stack > .panel:nth-child(4), .layout > aside > .panel:nth-child(4) { animation-delay:.12s; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+    }
+    @media (max-width:900px) { .layout { grid-template-columns:1fr; } }
+    @media (max-width:650px) {
+      .shell { padding:0 14px 36px; }
+      .topbar { height:66px; }
+      .connection { display:none; }
+      .intro { align-items:flex-start; flex-direction:column; padding-top:24px; }
+      .updated { text-align:left; }
+      .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+      .metric { padding:14px; }
+      .metric-value { font-size:25px; }
+      .panel { padding:14px; }
+      .token-box input { width:min(170px,42vw); }
+      .form-grid { gap:10px; }
+    }
+    @media (max-width:390px) { .form-grid { grid-template-columns:1fr; } .form-grid .wide { grid-column:auto; } .brand small { display:none; } }
   </style>
 </head>
 <body>
-  <header><h1>Zero Trust Network Console</h1><p>Identity posture, access decisions, telemetry detections, and audit events</p></header>
-  <main>
-    <div class="toolbar"><span class="muted">Local MVP · data refreshes every 15 seconds</span><div class="token"><input id="api-token" type="password" autocomplete="off" placeholder="API token (if configured)" aria-label="API token"><button id="save-token">Save token</button><button id="refresh">Refresh now</button></div></div>
-    <div id="error" role="status"></div>
-    <div class="stats" id="stats"></div>
-    <div class="columns">
-      <section><h2>Detection alerts</h2><div id="alerts"></div></section>
-      <section><h2>Access policies</h2><div id="policies"></div></section>
-      <section><h2>Identities and devices</h2><div id="posture"></div></section>
-      <section><h2>Recent audit events</h2><div id="audit"></div></section>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Sentinel Zero home">
+        <span class="brand-mark">S</span><span>Sentinel Zero<small>Zero Trust Network Console</small></span>
+      </a>
+      <div class="top-actions">
+        <div class="connection"><span class="dot" id="connection-dot"></span><span id="connection-label">Connecting…</span></div>
+        <button class="icon-button" id="refresh" type="button" aria-label="Refresh dashboard" title="Refresh dashboard" hidden>↻</button>
+        <button class="icon-button" id="admin-settings-button" type="button" aria-label="Administrator settings" title="Administrator settings" hidden>Settings</button>
+        <button class="icon-button" id="logout" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+
+    <section class="auth-screen" id="auth-screen" aria-labelledby="auth-title" hidden>
+      <div class="auth-card">
+        <div class="auth-brand"><span class="brand-mark">S</span><span>Sentinel Zero</span></div>
+        <h1 id="auth-title">Administrator sign in</h1>
+        <p class="auth-copy" id="auth-copy">Sign in to manage network access, devices, and detections.</p>
+        <form id="auth-form">
+          <div class="form-grid">
+            <div><label for="auth-username">Administrator username</label><input id="auth-username" type="text" autocomplete="username" required minlength="3" maxlength="64"></div>
+            <div><label for="auth-password">Password</label><div class="password-field"><input id="auth-password" type="password" autocomplete="current-password" required maxlength="256"><button class="password-toggle" type="button" data-target="auth-password" aria-label="Show password" aria-pressed="false" title="Show password"><svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.3 0 9.5 6 9.5 6a17 17 0 0 1-3.1 3.8M6.1 6.2C3.8 7.7 2.5 12 2.5 12s3.2 6 9.5 6c1.4 0 2.7-.3 3.8-.8"></path></svg></button></div></div>
+          </div>
+          <div class="auth-error" id="auth-error" role="alert"></div>
+          <button class="button primary" id="auth-submit" type="submit">Sign in</button>
+        </form>
+        <button class="auth-link" id="recovery-toggle" type="button" hidden>Forgot password?</button>
+        <section id="recovery-panel" hidden>
+          <div class="section-label" style="margin-top:18px">Password recovery</div>
+          <p class="auth-copy" id="recovery-copy">A one-time code will be sent to the configured administrator email.</p>
+          <button class="button" id="request-otp" type="button">Email recovery code</button>
+          <form id="reset-form" hidden>
+            <div class="form-grid" style="margin-top:16px">
+              <div><label for="reset-otp">Six-digit code</label><input id="reset-otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required></div>
+              <div><label for="reset-password">New password</label><div class="password-field"><input id="reset-password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required><button class="password-toggle" type="button" data-target="reset-password" aria-label="Show password" aria-pressed="false" title="Show password"><svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.3 0 9.5 6 9.5 6a17 17 0 0 1-3.1 3.8M6.1 6.2C3.8 7.7 2.5 12 2.5 12s3.2 6 9.5 6c1.4 0 2.7-.3 3.8-.8"></path></svg></button></div></div>
+              <div><label for="reset-confirm">Confirm new password</label><div class="password-field"><input id="reset-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="256" required><button class="password-toggle" type="button" data-target="reset-confirm" aria-label="Show password" aria-pressed="false" title="Show password"><svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.3 0 9.5 6 9.5 6a17 17 0 0 1-3.1 3.8M6.1 6.2C3.8 7.7 2.5 12 2.5 12s3.2 6 9.5 6c1.4 0 2.7-.3 3.8-.8"></path></svg></button></div></div>
+            </div>
+            <button class="button primary" type="submit">Reset password</button>
+          </form>
+          <button class="auth-link" id="recovery-back" type="button">Back to sign in</button>
+        </section>
+        <p class="auth-footnote" id="auth-footnote">Administrator access only. Registration is disabled.</p>
+      </div>
+    </section>
+
+    <main id="dashboard-app" hidden>
+      <section class="intro">
+        <div><div class="eyebrow">Security overview</div><h1>Good to see you, operator.</h1><p>Your network posture and detection activity at a glance.</p></div>
+        <div class="updated">Last updated<br><strong id="last-updated">—</strong></div>
+      </section>
+
+      <section class="metrics" aria-label="Security metrics">
+        <article class="metric"><div class="metric-label">Identities</div><div class="metric-value"><span id="identity-count">—</span><span class="metric-note">registered</span></div></article>
+        <article class="metric"><div class="metric-label">Managed devices</div><div class="metric-value"><span id="device-count">—</span><span class="metric-note">enrolled</span></div></article>
+        <article class="metric"><div class="metric-label">Open detections</div><div class="metric-value"><span id="alert-count">—</span><span class="metric-note">need review</span></div></article>
+        <article class="metric"><div class="metric-label">Network records</div><div class="metric-value"><span id="flow-count">—</span><span class="metric-note">last 24 hours</span></div></article>
+      </section>
+
+      <div class="layout">
+        <div class="stack">
+          <section class="panel" id="detections">
+            <div class="panel-heading"><div><h2>Detection center</h2><div class="subheading">Investigate and acknowledge network alerts</div></div><span class="pill info" id="alert-total">0 alerts</span></div>
+            <div class="toolbar">
+              <input class="search" id="alert-search" type="search" placeholder="Search detection or source…" aria-label="Search alerts">
+              <select class="filter" id="alert-filter" aria-label="Filter alerts"><option value="open">Open alerts</option><option value="all">All alerts</option><option value="high">High severity</option></select>
+            </div>
+            <div class="table-wrap" id="alerts"></div>
+          </section>
+
+          <section class="panel" id="network-activity">
+            <div class="panel-heading"><div><h2>Recent network activity</h2><div class="subheading">Flow records submitted to the detector</div></div><span class="pill info" id="flow-total">0 flows</span></div>
+            <div class="toolbar">
+              <input class="search" id="flow-search" type="search" placeholder="Search IP, protocol, or identity…" aria-label="Search network flows">
+              <select class="filter" id="flow-filter" aria-label="Filter network flows"><option value="all">All flows</option><option value="blocked">Blocked</option><option value="allowed">Allowed</option></select>
+            </div>
+            <div class="table-wrap" id="flow-table"></div>
+          </section>
+
+          <section class="panel" id="source-logs">
+            <div class="panel-heading"><div><h2>Suricata network events</h2><div class="subheading">Passive EVE JSON log ingestion from a configured sensor</div></div><span class="pill info" id="ingestion-status">Not configured</span></div>
+            <div class="subheading" id="ingestion-detail">Configure ZTN_SURICATA_EVE_PATH to read a local Suricata EVE log.</div>
+            <div class="table-wrap" id="network-event-table"></div>
+          </section>
+
+          <section class="panel" id="access">
+            <div class="panel-heading"><div><h2>Access decision simulator</h2><div class="subheading">Evaluate identity, device posture, and policy together</div></div><span class="pill info">Zero Trust</span></div>
+            <form id="access-form">
+              <div class="form-grid">
+                <div><label for="access-identity">Identity</label><select id="access-identity" required></select></div>
+                <div><label for="access-device">Device</label><select id="access-device" required></select></div>
+                <div class="wide"><label for="access-resource">Requested resource</label><input id="access-resource" type="text" placeholder="dashboard, active_directory, network_configuration, role_management" required maxlength="200"></div>
+              </div>
+              <button class="button primary" type="submit">Evaluate access</button>
+            </form>
+            <div class="result" id="decision-result" role="status" aria-live="polite"></div>
+            <div class="section-label" style="margin-top:18px">Recent decisions</div>
+            <div class="table-wrap" id="decision-history"></div>
+          </section>
+
+          <section class="panel" id="posture">
+            <div class="panel-heading"><div><h2>Identity &amp; device posture</h2><div class="subheading">Inventory and endpoint compliance</div></div></div>
+            <div class="toolbar">
+              <input class="search" id="posture-search" type="search" placeholder="Filter by name, email, or device…" aria-label="Search identities and devices">
+              <select class="filter" id="posture-tab" aria-label="Inventory view"><option value="identities">Identities</option><option value="devices">Devices</option></select>
+            </div>
+            <div class="table-wrap" id="inventory"></div>
+          </section>
+
+          <section class="panel" id="audit">
+            <div class="panel-heading"><div><h2>Audit trail</h2><div class="subheading">Recent system and operator events</div></div><span class="pill" id="audit-total">Latest 100</span></div>
+            <div class="audit-list" id="audit-list"></div>
+          </section>
+        </div>
+
+        <aside class="stack">
+          <section class="panel" id="register-identity">
+            <div class="panel-heading"><div><h2>Register identity</h2><div class="subheading">Add a user to the access directory</div></div></div>
+            <form id="identity-form">
+              <div class="form-grid">
+                <div class="wide"><label for="identity-name">Full name</label><input id="identity-name" type="text" required maxlength="200" placeholder="Jordan Lee"></div>
+                <div class="wide"><label for="identity-email">Email address</label><input id="identity-email" type="email" required maxlength="254" placeholder="jordan@company.example"></div>
+                <div><label for="identity-role">Role</label><select id="identity-role" required></select></div>
+                <div class="wide"><label for="identity-department">Department network</label><select id="identity-department" required></select></div>
+                <div class="check-row"><label class="check"><input id="identity-active" type="checkbox" checked> Active identity</label></div>
+              </div>
+              <button class="button primary" type="submit">Add identity</button>
+            </form>
+          </section>
+
+          <section class="panel" id="register-device">
+            <div class="panel-heading"><div><h2>Enroll device</h2><div class="subheading">Attach endpoint posture to an identity</div></div></div>
+            <form id="device-form">
+              <div class="form-grid">
+                <div class="wide"><label for="device-identity">Assigned identity</label><select id="device-identity" required></select></div>
+                <div class="wide"><label for="device-risk">Risk score <span class="secondary">0–100 · lower is safer</span></label><input id="device-risk" type="number" min="0" max="100" value="10" required></div>
+                <div class="wide check-row">
+                  <label class="check"><input id="device-compliant" type="checkbox" checked> Meets compliance</label>
+                  <label class="check"><input id="device-encrypted" type="checkbox" checked> Storage encrypted</label>
+                </div>
+              </div>
+              <button class="button primary" type="submit">Enroll device</button>
+            </form>
+          </section>
+
+          <section class="panel" id="telemetry">
+            <div class="panel-heading"><div><h2>Ingest network flow</h2><div class="subheading">Simulate segmentation checks and detection rules</div></div></div>
+            <form id="telemetry-form">
+              <div class="form-grid">
+                <div><label for="flow-src">Source IP</label><input id="flow-src" type="text" required value="10.0.0.12" pattern="[0-9a-fA-F:.]+" title="Enter an IPv4 or IPv6 address"></div>
+                <div><label for="flow-dst">Destination IP</label><input id="flow-dst" type="text" required value="203.0.113.8" pattern="[0-9a-fA-F:.]+" title="Enter an IPv4 or IPv6 address"></div>
+                <div><label for="flow-protocol">Protocol</label><select id="flow-protocol"><option>TCP</option><option>UDP</option><option>ICMP</option><option>OTHER</option></select></div>
+                <div><label for="flow-port">Destination port <span class="secondary">Optional</span></label><input id="flow-port" type="number" min="1" max="65535" placeholder="443"></div>
+                <div><label for="flow-out">Outbound bytes</label><input id="flow-out" type="number" min="0" value="1024" required></div>
+                <div><label for="flow-in">Inbound bytes</label><input id="flow-in" type="number" min="0" value="512" required></div>
+                <div><label for="flow-identity">Identity <span class="secondary">Optional correlation</span></label><select id="flow-identity"></select></div>
+                <div><label for="flow-device">Device <span class="secondary">Must belong to identity</span></label><select id="flow-device"></select></div>
+                <div class="check-row"><label class="check"><input id="flow-allowed" type="checkbox" checked> Observed as allowed at source</label></div>
+              </div>
+              <button class="button primary" type="submit">Analyze flow</button>
+            </form>
+            <div class="secondary" style="margin-top:12px">Firewall verdicts are simulated for this prototype; they do not configure or enforce the host firewall.</div>
+          </section>
+
+          <section class="panel" id="network-segments">
+            <div class="panel-heading"><div><h2>Department segments</h2><div class="subheading">Non-overlapping CIDR ranges · cross-segment traffic defaults to deny</div></div></div>
+            <form id="segment-form">
+              <div class="form-grid">
+                <div class="wide"><label for="segment-department">Department</label><input id="segment-department" type="text" required maxlength="80" placeholder="Finance"></div>
+                <div class="wide"><label for="segment-cidr">Network CIDR</label><input id="segment-cidr" type="text" required maxlength="64" placeholder="10.20.0.0/16"></div>
+              </div>
+              <button class="button primary" type="submit">Add segment</button>
+            </form>
+            <div class="table-wrap" id="segment-list"></div>
+          </section>
+
+          <section class="panel" id="firewall-rules">
+            <div class="panel-heading"><div><h2>Firewall policy simulator</h2><div class="subheading">Explicit role-scoped rules; matching denies take precedence</div></div></div>
+            <form id="firewall-form">
+              <div class="form-grid">
+                <div class="wide"><label for="firewall-name">Rule name</label><input id="firewall-name" type="text" required maxlength="120" placeholder="Finance to directory DNS"></div>
+                <div><label for="firewall-source">From segment</label><select id="firewall-source" required></select></div>
+                <div><label for="firewall-destination">To segment</label><select id="firewall-destination" required></select></div>
+                <div><label for="firewall-protocol">Protocol</label><select id="firewall-protocol"><option>ANY</option><option>TCP</option><option>UDP</option><option>ICMP</option><option>OTHER</option></select></div>
+                <div><label for="firewall-port">Destination port</label><input id="firewall-port" type="number" min="1" max="65535" placeholder="Any"></div>
+                <div><label for="firewall-role">Applies to role</label><select id="firewall-role"></select></div>
+                <div><label for="firewall-effect">Effect</label><select id="firewall-effect"><option value="allow">Allow</option><option value="deny">Deny</option></select></div>
+                <div><label for="firewall-priority">Priority</label><input id="firewall-priority" type="number" min="1" max="1000" value="100" required></div>
+              </div>
+              <button class="button primary" type="submit">Add firewall rule</button>
+            </form>
+            <div class="table-wrap" id="firewall-list"></div>
+          </section>
+
+          <section class="panel" id="role-management">
+            <div class="panel-heading"><div><h2>Role &amp; department assignment</h2><div class="subheading">Restrict directory, network, and role-management resources</div></div></div>
+            <form id="role-form">
+              <div class="form-grid">
+                <div class="wide"><label for="role-identity">Identity</label><select id="role-identity" required></select></div>
+                <div><label for="role-assignment">Role</label><select id="role-assignment" required></select></div>
+                <div><label for="role-department">Department</label><select id="role-department" required></select></div>
+              </div>
+              <button class="button primary" type="submit">Update assignment</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading"><div><h2>Access policies</h2><div class="subheading">Persistent rules · deny takes precedence over allow</div></div></div>
+            <form id="policy-form">
+              <div class="form-grid">
+                <div><label for="policy-name">Policy name</label><input id="policy-name" type="text" required maxlength="120" placeholder="Analyst dashboard"></div>
+                <div><label for="policy-resource">Resource</label><input id="policy-resource" type="text" required maxlength="200" placeholder="dashboard"></div>
+                <div class="wide"><label for="policy-roles">Roles <span class="secondary">Comma-separated</span></label><input id="policy-roles" type="text" required placeholder="analyst, department_admin"></div>
+                <div><label for="policy-effect">Effect</label><select id="policy-effect"><option value="allow">Allow</option><option value="deny">Deny</option></select></div>
+                <div><label for="policy-priority">Priority</label><input id="policy-priority" type="number" min="1" max="1000" value="100" required></div>
+              </div>
+              <button class="button primary" type="submit">Create policy</button>
+            </form>
+            <div class="policy-list" id="policies"></div>
+          </section>
+
+          <section class="panel" id="integrations">
+            <div class="panel-heading"><div><h2>Integration readiness</h2><div class="subheading">Configuration status only; connectors are not yet active</div></div></div>
+            <div class="integration-list" id="integration-list"></div>
+          </section>
+
+          <section class="panel" id="auth-activity">
+            <div class="panel-heading"><div><h2>Administrator sign-in events</h2><div class="subheading">Recent authentication activity and failed attempts</div></div></div>
+            <div class="audit-list" id="auth-event-list"></div>
+          </section>
+        </aside>
+      </div>
+      <div class="footer">Sentinel Zero · Defensive monitoring prototype · Data stored locally</div>
+    </main>
+  </div>
+  <dialog class="settings-dialog" id="admin-settings" aria-labelledby="admin-settings-title">
+    <div class="settings-content">
+      <div class="settings-header">
+        <div><h1 id="admin-settings-title">Administrator settings</h1><p class="subheading">Manage recovery and sign-in security.</p></div>
+        <button class="icon-button" id="admin-settings-close" type="button" aria-label="Close settings">×</button>
+      </div>
+      <section class="settings-section">
+        <h2>Recovery email</h2>
+        <p>Used for one-time password recovery codes. Email delivery requires SMTP configuration on the service.</p>
+        <form class="settings-form" id="admin-email-form">
+          <label for="recovery-email">Administrator email</label>
+          <input id="recovery-email" type="email" autocomplete="email" maxlength="254" required>
+          <div class="settings-error" id="email-settings-error" role="alert"></div>
+          <button class="button primary" type="submit">Save recovery email</button>
+        </form>
+      </section>
+      <section class="settings-section">
+        <h2>Change password</h2>
+        <p>Enter your current password and choose a new password with at least 12 characters.</p>
+        <form class="settings-form" id="change-password-form">
+          <div class="form-grid">
+            <div><label for="current-admin-password">Current password</label><div class="password-field"><input id="current-admin-password" type="password" autocomplete="current-password" maxlength="256" required><button class="password-toggle" type="button" data-target="current-admin-password" aria-label="Show password" aria-pressed="false" title="Show password"><svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.3 0 9.5 6 9.5 6a17 17 0 0 1-3.1 3.8M6.1 6.2C3.8 7.7 2.5 12 2.5 12s3.2 6 9.5 6c1.4 0 2.7-.3 3.8-.8"></path></svg></button></div></div>
+            <div><label for="new-admin-password">New password</label><div class="password-field"><input id="new-admin-password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required><button class="password-toggle" type="button" data-target="new-admin-password" aria-label="Show password" aria-pressed="false" title="Show password"><svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.3 0 9.5 6 9.5 6a17 17 0 0 1-3.1 3.8M6.1 6.2C3.8 7.7 2.5 12 2.5 12s3.2 6 9.5 6c1.4 0 2.7-.3 3.8-.8"></path></svg></button></div></div>
+            <div><label for="confirm-admin-password">Confirm new password</label><div class="password-field"><input id="confirm-admin-password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required><button class="password-toggle" type="button" data-target="confirm-admin-password" aria-label="Show password" aria-pressed="false" title="Show password"><svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.3 0 9.5 6 9.5 6a17 17 0 0 1-3.1 3.8M6.1 6.2C3.8 7.7 2.5 12 2.5 12s3.2 6 9.5 6c1.4 0 2.7-.3 3.8-.8"></path></svg></button></div></div>
+          </div>
+          <div class="settings-error" id="password-settings-error" role="alert"></div>
+          <button class="button primary" type="submit">Update password</button>
+        </form>
+      </section>
     </div>
-  </main>
+  </dialog>
+  <div id="notice" role="status" aria-live="polite"></div>
+
   <script>
+    "use strict";
     const $ = (id) => document.getElementById(id);
-    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-    async function get(path) {
-      const token = sessionStorage.getItem("ztna-api-token") || "";
-      const response = await fetch(path, { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } });
-      if (!response.ok) throw new Error(`Request failed (${response.status})`);
-      return response.json();
-    }
-    function table(headers, rows) {
-      if (!rows.length) return '<p class="empty">No records yet</p>';
-      return `<table><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
-    }
-    async function refresh() {
-      $("error").textContent = "";
-      try {
-        const [summary, alerts, policies, identities, devices, audit] = await Promise.all([
-          get("/api/summary"), get("/api/alerts"), get("/api/policies"),
-          get("/api/identities"), get("/api/devices"), get("/api/audit")
-        ]);
-        $("stats").innerHTML = Object.entries({
-          Identities: summary.identities, Devices: summary.devices,
-          "Open alerts": summary.open_alerts, "Flows (24h)": summary.flows_24h
-        }).map(([label, count]) => `<div class="card"><span>${esc(label)}</span><strong>${esc(count)}</strong></div>`).join("");
-        $("alerts").innerHTML = table(["Severity", "Detection", "Status", "Action"], alerts.alerts.map((alert) =>
-          `<tr><td class="${esc(alert.severity)}">${esc(alert.severity)}</td><td>${esc(alert.description)}</td><td>${alert.acknowledged ? "Acknowledged" : "Open"}</td><td>${alert.acknowledged ? "" : `<button data-ack="${esc(alert.id)}">Acknowledge</button>`}</td></tr>`));
-        $("policies").innerHTML = table(["Policy", "Resource", "Roles", "Effect"], policies.rules.map((rule) =>
-          `<tr><td>${esc(rule.name)}</td><td>${esc(rule.resource)}</td><td>${esc(rule.roles.join(", "))}</td><td>${esc(rule.effect)}</td></tr>`));
-        const identityRows = identities.identities.map((person) =>
-          `<tr><td>${esc(person.name)}<br><span class="muted">${esc(person.email)}</span></td><td>${esc(person.role)}</td><td>${person.active ? "Active" : "Inactive"}</td></tr>`);
-        const deviceRows = devices.devices.map((device) =>
-          `<tr><td>${esc(device.id.slice(0, 8))}</td><td>${device.compliant ? "Compliant" : "Non-compliant"}</td><td>${device.encrypted ? "Encrypted" : "Unencrypted"}</td><td>${esc(device.risk_score)}</td></tr>`);
-        $("posture").innerHTML = "<strong>Identities</strong>" + table(["Name", "Role", "State"], identityRows) +
-          "<strong>Devices</strong>" + table(["Device", "Posture", "Storage", "Risk"], deviceRows);
-        $("audit").innerHTML = table(["Time", "Action", "Details"], audit.events.map((event) =>
-          `<tr><td>${esc(new Date(event.created_at).toLocaleString())}</td><td>${esc(event.action)}</td><td>${esc(JSON.stringify(event.detail))}</td></tr>`));
-      } catch (error) { $("error").textContent = error.message; }
-    }
-    $("refresh").addEventListener("click", refresh);
-    $("api-token").value = sessionStorage.getItem("ztna-api-token") || "";
-    $("save-token").addEventListener("click", () => {
-      sessionStorage.setItem("ztna-api-token", $("api-token").value);
-      refresh();
+    const state = {
+      identities: [], devices: [], alerts: [], flows: [], decisions: [],
+      policies: { rules: [] }, audit: [], segments: [], firewallRules: [], roles: [],
+      integrations: [], authEvents: [], networkEvents: [], ingestionStatus: {},
+      alertPage: 1, inventoryPage: 1,
+      adminConfigured: false, passwordResetAvailable: false
+    };
+    const PAGE_SIZE = 10;
+    document.querySelectorAll(".password-toggle").forEach((button) => {
+      button.addEventListener("click", () => {
+        const input = $(button.dataset.target);
+        const showing = input.type === "password";
+        input.type = showing ? "text" : "password";
+        button.setAttribute("aria-pressed", String(showing));
+        const label = showing ? "Hide password" : "Show password";
+        button.setAttribute("aria-label", label);
+        button.title = label;
+      });
     });
-    document.addEventListener("click", async (event) => {
-      const button = event.target.closest("[data-ack]");
-      if (!button) return;
-      try {
-        const token = sessionStorage.getItem("ztna-api-token") || "";
-        const response = await fetch(`/api/alerts/${encodeURIComponent(button.dataset.ack)}/ack`, {
-          method: "POST", headers: { Authorization: `Bearer ${token}` }
+    document.querySelectorAll("form").forEach((form) => {
+      form.addEventListener("reset", () => {
+        form.querySelectorAll(".password-toggle").forEach((button) => {
+          $(button.dataset.target).type = "password";
+          button.setAttribute("aria-pressed", "false");
+          button.setAttribute("aria-label", "Show password");
+          button.title = "Show password";
         });
-        if (!response.ok) throw new Error(`Acknowledge failed (${response.status}); configure a token if required`);
-        await refresh();
-      } catch (error) { $("error").textContent = error.message; }
+      });
     });
-    refresh();
-    setInterval(refresh, 15000);
+    const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (char) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+    let noticeTimer;
+
+    function showNotice(message, isError = false) {
+      const notice = $("notice");
+      notice.textContent = message;
+      notice.classList.toggle("error", isError);
+      notice.classList.add("show");
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => notice.classList.remove("show"), 3200);
+    }
+
+    async function api(path, options = {}) {
+      const headers = { Accept: "application/json", ...(options.headers || {}) };
+      if (options.body) headers["Content-Type"] = "application/json";
+      const response = await fetch(path, { ...options, headers });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(payload.error || `Request failed (${response.status})`);
+        error.status = response.status;
+        throw error;
+      }
+      return payload;
+    }
+
+    function setConnection(connected, message) {
+      $("connection-dot").classList.toggle("live", connected);
+      $("connection-label").textContent = message;
+    }
+
+    function showAuth(configured, resetAvailable = false) {
+      state.adminConfigured = configured;
+      state.passwordResetAvailable = resetAvailable;
+      $("auth-screen").hidden = false;
+      $("dashboard-app").hidden = true;
+      $("refresh").hidden = true;
+      $("admin-settings-button").hidden = true;
+      $("logout").hidden = true;
+      $("auth-title").textContent = "Administrator sign in";
+      $("auth-copy").textContent = configured
+        ? "Sign in to manage network access, devices, and detections."
+        : "Administrator login is not configured. Set the administrator environment variables and restart the service.";
+      $("auth-submit").textContent = "Sign in";
+      $("auth-submit").disabled = !configured;
+      $("auth-username").disabled = !configured;
+      $("auth-password").disabled = !configured;
+      $("recovery-toggle").hidden = !configured;
+      $("recovery-panel").hidden = true;
+      $("auth-form").hidden = false;
+      $("reset-form").hidden = true;
+      $("recovery-copy").textContent = resetAvailable
+        ? "A one-time code will be sent to the configured administrator email."
+        : "Email recovery is not configured yet. Contact the system operator to configure SMTP delivery.";
+      $("auth-footnote").textContent = configured
+        ? "Administrator access only. Registration is disabled."
+        : "No default credentials are provided. Registration is disabled.";
+      $("auth-error").textContent = "";
+      setConnection(false, configured ? "Sign in required" : "Administrator not configured");
+    }
+
+    function showDashboard() {
+      $("auth-screen").hidden = true;
+      $("dashboard-app").hidden = false;
+      $("refresh").hidden = false;
+      $("admin-settings-button").hidden = false;
+      $("logout").hidden = false;
+    }
+
+    async function loadAuthState() {
+      try {
+        const status = await api("/api/auth/status");
+        state.adminConfigured = status.configured;
+        state.passwordResetAvailable = status.password_reset_available;
+        if (status.authenticated) {
+          showDashboard();
+          await refresh({ quiet: true });
+        } else {
+          showAuth(status.configured, status.password_reset_available);
+        }
+      } catch (error) {
+        showAuth(false);
+        $("auth-error").textContent = error.message;
+      }
+    }
+
+    $("auth-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submit = $("auth-submit");
+      submit.disabled = true;
+      $("auth-error").textContent = "";
+      try {
+        await api("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({
+            username: $("auth-username").value.trim(),
+            password: $("auth-password").value
+          })
+        });
+        $("auth-form").reset();
+        showDashboard();
+        await refresh({ quiet: true });
+        showNotice("Signed in.");
+      } catch (error) {
+        $("auth-error").textContent = error.message;
+      } finally {
+        submit.disabled = !state.adminConfigured;
+      }
+    });
+
+    $("recovery-toggle").addEventListener("click", () => {
+      $("auth-form").hidden = true;
+      $("recovery-toggle").hidden = true;
+      $("recovery-panel").hidden = false;
+      $("auth-error").textContent = "";
+    });
+
+    $("recovery-back").addEventListener("click", () => {
+      $("recovery-panel").hidden = true;
+      $("auth-form").hidden = false;
+      $("recovery-toggle").hidden = !state.adminConfigured;
+      $("auth-error").textContent = "";
+    });
+
+    $("request-otp").addEventListener("click", async () => {
+      const button = $("request-otp");
+      button.disabled = true;
+      $("auth-error").textContent = "";
+      try {
+        await api("/api/auth/forgot-password", {
+          method: "POST",
+          body: JSON.stringify({})
+        });
+        $("reset-form").hidden = false;
+        $("recovery-copy").textContent = "Enter the six-digit code sent to the configured administrator email. It expires in 10 minutes.";
+        showNotice("Recovery code requested.");
+      } catch (error) {
+        $("auth-error").textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $("reset-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const password = $("reset-password").value;
+      if (password !== $("reset-confirm").value) {
+        $("auth-error").textContent = "Passwords do not match.";
+        return;
+      }
+      const submit = event.currentTarget.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      $("auth-error").textContent = "";
+      try {
+        await api("/api/auth/reset-password", {
+          method: "POST",
+          body: JSON.stringify({ otp: $("reset-otp").value.trim(), password })
+        });
+        $("reset-form").reset();
+        $("auth-form").reset();
+        $("auth-form").hidden = false;
+        $("recovery-panel").hidden = true;
+        $("recovery-toggle").hidden = !state.passwordResetAvailable;
+        $("auth-error").textContent = "";
+        showNotice("Password reset. Sign in with your new password.");
+      } catch (error) {
+        $("auth-error").textContent = error.message;
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    $("logout").addEventListener("click", async () => {
+      try {
+        await api("/api/auth/logout", { method: "POST" });
+        $("auth-form").reset();
+        showAuth(state.adminConfigured, state.passwordResetAvailable);
+        showNotice("Signed out.");
+      } catch (error) {
+        showNotice(error.message, true);
+      }
+    });
+
+    $("admin-settings-button").addEventListener("click", async () => {
+      try {
+        const account = await api("/api/auth/account");
+        $("recovery-email").value = account.email;
+        $("email-settings-error").textContent = "";
+        $("password-settings-error").textContent = "";
+        $("admin-settings").showModal();
+      } catch (error) {
+        showNotice(error.message, true);
+      }
+    });
+
+    $("admin-settings-close").addEventListener("click", () => $("admin-settings").close());
+    $("admin-settings").addEventListener("close", () => {
+      $("change-password-form").reset();
+      $("password-settings-error").textContent = "";
+    });
+
+    $("admin-email-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submit = event.currentTarget.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      $("email-settings-error").textContent = "";
+      try {
+        const result = await api("/api/auth/update-email", {
+          method: "POST",
+          body: JSON.stringify({ email: $("recovery-email").value.trim() })
+        });
+        $("recovery-email").value = result.email;
+        const status = await api("/api/auth/status");
+        state.passwordResetAvailable = status.password_reset_available;
+        showNotice("Recovery email updated.");
+      } catch (error) {
+        $("email-settings-error").textContent = error.message;
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    $("change-password-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const password = $("new-admin-password").value;
+      if (password !== $("confirm-admin-password").value) {
+        $("password-settings-error").textContent = "Passwords do not match.";
+        return;
+      }
+      const submit = event.currentTarget.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      $("password-settings-error").textContent = "";
+      try {
+        await api("/api/auth/change-password", {
+          method: "POST",
+          body: JSON.stringify({
+            current_password: $("current-admin-password").value,
+            new_password: password
+          })
+        });
+        $("change-password-form").reset();
+        $("admin-settings").close();
+        await refresh({ quiet: true });
+        showNotice("Password updated. Other active sessions were signed out.");
+      } catch (error) {
+        $("password-settings-error").textContent = error.message;
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    function renderMetrics(summary) {
+      $("identity-count").textContent = summary.identities;
+      $("device-count").textContent = summary.devices;
+      $("alert-count").textContent = summary.open_alerts;
+      $("flow-count").textContent = summary.network_records_24h ?? summary.flows_24h;
+      $("last-updated").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    function renderSelects() {
+      const options = state.identities.map((person) =>
+        `<option value="${escapeHTML(person.id)}">${escapeHTML(person.name)} — ${escapeHTML(person.role)} · ${escapeHTML(person.department || "General")}</option>`).join("");
+      const identitySelect = $("device-identity");
+      const accessIdentity = $("access-identity");
+      const currentDeviceIdentity = identitySelect.value;
+      const currentAccessIdentity = accessIdentity.value;
+      identitySelect.innerHTML = options || '<option value="">Register an identity first</option>';
+      accessIdentity.innerHTML = options || '<option value="">Register an identity first</option>';
+      if (state.identities.some((person) => person.id === currentDeviceIdentity)) identitySelect.value = currentDeviceIdentity;
+      if (state.identities.some((person) => person.id === currentAccessIdentity)) accessIdentity.value = currentAccessIdentity;
+      const currentRoleIdentity = $("role-identity").value;
+      $("role-identity").innerHTML = options || '<option value="">Register an identity first</option>';
+      if (state.identities.some((person) => person.id === currentRoleIdentity)) $("role-identity").value = currentRoleIdentity;
+      const roleOptions = state.roles.map((role) =>
+        `<option value="${escapeHTML(role.name)}">${escapeHTML(role.name)} · ${escapeHTML(role.description)}</option>`).join("");
+      $("identity-role").innerHTML = roleOptions;
+      $("role-assignment").innerHTML = roleOptions;
+      $("firewall-role").innerHTML = '<option value="*">Any role</option>' + roleOptions;
+      const departments = state.segments.length
+        ? state.segments.map((segment) => ({ name: segment.department, label: segment.department }))
+        : [{ name: "General", label: "General (not segmented)" }];
+      const fillDepartment = (select, extra = []) => {
+        const current = select.value;
+        const values = [...extra, ...departments];
+        select.innerHTML = values.map((item) =>
+          `<option value="${escapeHTML(item.name)}">${escapeHTML(item.label)}</option>`).join("");
+        if (values.some((item) => item.name === current)) select.value = current;
+      };
+      fillDepartment($("identity-department"));
+      fillDepartment($("role-department"));
+      fillDepartment($("firewall-source"), [
+        { name: "*", label: "Any source segment" },
+        { name: "Unassigned", label: "Unassigned source" }
+      ]);
+      fillDepartment($("firewall-destination"), [
+        { name: "*", label: "Any destination segment" },
+        { name: "External", label: "External / Internet" }
+      ]);
+      renderTelemetrySelects();
+      renderDeviceSelect();
+      identitySelect.disabled = state.identities.length === 0;
+      accessIdentity.disabled = state.identities.length === 0;
+      $("role-identity").disabled = state.identities.length === 0;
+      $("role-form").querySelector('button[type="submit"]').disabled = state.identities.length === 0;
+      $("device-form").querySelector('button[type="submit"]').disabled = state.identities.length === 0;
+      renderNetworkControls();
+    }
+
+    function renderNetworkControls() {
+      $("segment-list").innerHTML = state.segments.length
+        ? `<table><thead><tr><th>Department</th><th>CIDR segment</th></tr></thead><tbody>${state.segments.map((segment) =>
+          `<tr><td>${escapeHTML(segment.department)}</td><td>${escapeHTML(segment.cidr)}</td></tr>`).join("")}</tbody></table>`
+        : '<div class="empty">No segments yet. Add a non-overlapping department CIDR to enable segmentation checks.</div>';
+      $("firewall-list").innerHTML = state.firewallRules.length
+        ? `<table><thead><tr><th>Rule</th><th>Scope</th><th>Decision</th></tr></thead><tbody>${state.firewallRules.map((rule) =>
+          `<tr><td>${escapeHTML(rule.name)}<span class="secondary">${escapeHTML(rule.protocol)}${rule.destination_port ? `:${escapeHTML(rule.destination_port)}` : ""} · ${escapeHTML(rule.roles.join(", "))} · priority ${escapeHTML(rule.priority)}</span></td><td>${escapeHTML(rule.source_department)} → ${escapeHTML(rule.destination_department)}</td><td><span class="pill ${rule.effect === "allow" ? "good" : "bad"}">${escapeHTML(rule.effect)}</span></td></tr>`).join("")}</tbody></table>`
+        : '<div class="empty">No custom rules. Cross-segment traffic defaults to deny; same-segment traffic is allowed unless denied by a matching rule.</div>';
+    }
+
+    function renderDeviceSelect() {
+      const identityId = $("access-identity").value;
+      const devices = state.devices.filter((device) => !identityId || device.identity_id === identityId);
+      const select = $("access-device");
+      const current = select.value;
+      select.innerHTML = devices.map((device, index) =>
+        `<option value="${escapeHTML(device.id)}">${escapeHTML(device.id.slice(0, 8))} · risk ${device.risk_score}${device.compliant && device.encrypted ? "" : " · posture issue"}</option>`).join("") ||
+        '<option value="">Enroll a device first</option>';
+      if (devices.some((device) => device.id === current)) select.value = current;
+      select.disabled = devices.length === 0;
+      $("access-form").querySelector('button[type="submit"]').disabled = devices.length === 0;
+    }
+
+    function renderTelemetrySelects() {
+      const identitySelect = $("flow-identity");
+      const currentIdentity = identitySelect.value;
+      identitySelect.innerHTML = '<option value="">No identity linked</option>' +
+        state.identities.map((person) =>
+          `<option value="${escapeHTML(person.id)}">${escapeHTML(person.name)} — ${escapeHTML(person.role)}</option>`).join("");
+      if (state.identities.some((person) => person.id === currentIdentity)) identitySelect.value = currentIdentity;
+      renderTelemetryDeviceSelect();
+    }
+
+    function renderTelemetryDeviceSelect() {
+      const identityId = $("flow-identity").value;
+      const currentDevice = $("flow-device").value;
+      const devices = state.devices.filter((device) =>
+        !identityId || device.identity_id === identityId);
+      const select = $("flow-device");
+      select.innerHTML = '<option value="">No device linked</option>' + devices.map((device) =>
+        `<option value="${escapeHTML(device.id)}">${escapeHTML(device.id.slice(0, 8))}</option>`).join("");
+      if (devices.some((device) => device.id === currentDevice)) select.value = currentDevice;
+      select.disabled = devices.length === 0;
+    }
+
+    function renderPolicies() {
+      const rules = state.policies.rules || [];
+      $("policies").innerHTML = rules.length ? rules.map((rule) =>
+        `<div class="policy">
+          <div><strong>${escapeHTML(rule.name)}</strong><span>${escapeHTML(rule.resource)} · ${escapeHTML(rule.roles.join(", "))} · priority ${escapeHTML(rule.priority)}</span></div>
+          <div class="policy-actions">
+            <span class="pill ${rule.enabled ? (rule.effect === "allow" ? "good" : "bad") : ""}">${rule.enabled ? escapeHTML(rule.effect) : "disabled"}</span>
+            <button class="button small" type="button" data-policy-toggle="${escapeHTML(rule.id)}" data-enabled="${rule.enabled}">${rule.enabled ? "Disable" : "Enable"}</button>
+            <details><summary>Edit</summary>
+              <form class="policy-edit" data-policy-edit="${escapeHTML(rule.id)}">
+                <label>Name<input name="name" type="text" required maxlength="120" value="${escapeHTML(rule.name)}"></label>
+                <label>Resource<input name="resource" type="text" required maxlength="200" value="${escapeHTML(rule.resource)}"></label>
+                <label>Roles<input name="roles" type="text" required value="${escapeHTML(rule.roles.join(", "))}"></label>
+                <label>Effect<select name="effect"><option value="allow" ${rule.effect === "allow" ? "selected" : ""}>Allow</option><option value="deny" ${rule.effect === "deny" ? "selected" : ""}>Deny</option></select></label>
+                <label>Priority<input name="priority" type="number" min="1" max="1000" required value="${escapeHTML(rule.priority)}"></label>
+                <button class="button primary small" type="submit">Save policy</button>
+              </form>
+            </details>
+            <button class="button small" type="button" data-policy-delete="${escapeHTML(rule.id)}">Delete</button>
+          </div>
+        </div>`).join("") :
+        '<div class="empty">No policy rules configured. Access defaults to deny.</div>';
+    }
+
+    function paginationMarkup(items, page, key) {
+      const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+      const start = items.length ? (page - 1) * PAGE_SIZE + 1 : 0;
+      const end = Math.min(page * PAGE_SIZE, items.length);
+      return `<div class="pagination"><span>Showing ${start}–${end} of ${items.length}</span><div class="pagination-actions">
+        <button class="button small" type="button" data-page="${key}" data-direction="-1" ${page <= 1 ? "disabled" : ""}>Previous</button>
+        <span>${page} / ${pages}</span>
+        <button class="button small" type="button" data-page="${key}" data-direction="1" ${page >= pages ? "disabled" : ""}>Next</button>
+      </div></div>`;
+    }
+
+    function renderAlerts() {
+      const query = $("alert-search").value.trim().toLowerCase();
+      const filter = $("alert-filter").value;
+      const filtered = state.alerts.filter((alert) => {
+        const searchText = `${alert.rule} ${alert.description} ${alert.flow_id || ""} ${JSON.stringify(alert.details || {})}`.toLowerCase();
+        return (!query || searchText.includes(query)) &&
+          (filter === "all" || (filter === "open" && !alert.acknowledged) || (filter === "high" && alert.severity === "high"));
+      });
+      $("alert-total").textContent = `${state.alerts.length} alert${state.alerts.length === 1 ? "" : "s"}`;
+      const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      state.alertPage = Math.min(state.alertPage, pages);
+      const visible = filtered.slice((state.alertPage - 1) * PAGE_SIZE, state.alertPage * PAGE_SIZE);
+      if (!filtered.length) {
+        $("alerts").innerHTML = `<div class="empty">${state.alerts.length ? "No alerts match these filters." : "No detections yet. Ingest a network flow to start monitoring."}</div>`;
+        return;
+      }
+      $("alerts").innerHTML = `<table><thead><tr><th>Severity</th><th>Detection</th><th>Flow</th><th>Status</th><th></th></tr></thead><tbody>${visible.map((alert) =>
+        `<tr><td><span class="pill ${alert.severity === "high" ? "bad" : alert.severity === "medium" ? "warn" : "info"}">${escapeHTML(alert.severity)}</span></td><td>${escapeHTML(alert.description)}<span class="secondary">${escapeHTML(alert.rule)}${alert.source ? ` · ${escapeHTML(alert.source)}` : ""}</span></td><td><span class="secondary">${alert.flow_id ? escapeHTML(alert.flow_id.slice(0, 8)) : "Security event"}</span></td><td><span class="pill ${alert.acknowledged ? "" : "warn"}">${alert.acknowledged ? "Reviewed" : "Open"}</span></td><td>${alert.acknowledged ? "" : `<button class="button small" data-ack="${escapeHTML(alert.id)}" type="button">Acknowledge</button>`}</td></tr>`).join("")}</tbody></table>${paginationMarkup(filtered, state.alertPage, "alerts")}`;
+    }
+
+    function renderFlows() {
+      const query = $("flow-search").value.trim().toLowerCase();
+      const filter = $("flow-filter").value;
+      const filtered = state.flows.filter((flow) => {
+        const owner = state.identities.find((person) => person.id === flow.identity_id);
+        const searchText = `${flow.src_ip} ${flow.dst_ip} ${flow.protocol} ${owner?.name || ""} ${owner?.email || ""}`.toLowerCase();
+        return (!query || searchText.includes(query)) &&
+          (filter === "all" || (filter === "blocked" && !flow.allowed) || (filter === "allowed" && flow.allowed));
+      });
+      $("flow-total").textContent = `${state.flows.length} flow${state.flows.length === 1 ? "" : "s"}`;
+      $("flow-table").innerHTML = filtered.length ? `<table><thead><tr><th>Source → destination</th><th>Protocol / segments</th><th>Volume</th><th>Observed</th><th>Policy simulator</th><th>Time</th></tr></thead><tbody>${filtered.map((flow) => {
+        const owner = state.identities.find((person) => person.id === flow.identity_id);
+        const volume = Number(flow.bytes_out) + Number(flow.bytes_in);
+        const verdict = flow.policy_allowed === null || flow.policy_allowed === undefined
+          ? "Not configured" : flow.policy_allowed ? "Allowed" : "Denied";
+        const verdictClass = flow.policy_allowed === null || flow.policy_allowed === undefined
+          ? "info" : flow.policy_allowed ? "good" : "bad";
+        return `<tr><td>${escapeHTML(flow.src_ip)} → ${escapeHTML(flow.dst_ip)}<span class="secondary">${escapeHTML(owner?.name || "Unlinked flow")}</span></td><td>${escapeHTML(flow.protocol)}${flow.dst_port ? `:${escapeHTML(flow.dst_port)}` : ""}<span class="secondary">${escapeHTML(flow.source_segment || "—")} → ${escapeHTML(flow.destination_segment || "—")}</span></td><td>${volume.toLocaleString()} B<span class="secondary">↑ ${Number(flow.bytes_out).toLocaleString()} · ↓ ${Number(flow.bytes_in).toLocaleString()}</span></td><td><span class="pill ${flow.allowed ? "good" : "bad"}">${flow.allowed ? "Allowed" : "Blocked"}</span></td><td><span class="pill ${verdictClass}">${verdict}</span><span class="secondary">${escapeHTML(flow.policy_reason || "")}</span></td><td>${escapeHTML(new Date(flow.created_at).toLocaleTimeString())}</td></tr>`;
+      }).join("")}</tbody></table>` : `<div class="empty">${state.flows.length ? "No flows match these filters." : "No flow records yet. Submit telemetry to see network activity."}</div>`;
+    }
+
+    function renderDecisions() {
+      const recent = state.decisions.slice(0, 8);
+      $("decision-history").innerHTML = recent.length ? `<table><thead><tr><th>Resource</th><th>Identity / device</th><th>Outcome</th><th>Time</th></tr></thead><tbody>${recent.map((decision) => {
+        const person = state.identities.find((identity) => identity.id === decision.identity_id);
+        return `<tr><td>${escapeHTML(decision.resource)}<span class="secondary">${escapeHTML(decision.reason)}</span></td><td>${escapeHTML(person?.name || decision.identity_id.slice(0, 8))}<span class="secondary">${escapeHTML(decision.device_id.slice(0, 8))}</span></td><td><span class="pill ${decision.allowed ? "good" : "bad"}">${decision.allowed ? "Granted" : "Denied"}</span></td><td>${escapeHTML(new Date(decision.created_at).toLocaleTimeString())}</td></tr>`;
+      }).join("")}</tbody></table>` : '<div class="empty">Access decisions will appear here after evaluation.</div>';
+    }
+
+    function renderInventory() {
+      const query = $("posture-search").value.trim().toLowerCase();
+      if ($("posture-tab").value === "identities") {
+        const people = state.identities.filter((person) =>
+          `${person.name} ${person.email} ${person.role} ${person.department || ""}`.toLowerCase().includes(query));
+        const pages = Math.max(1, Math.ceil(people.length / PAGE_SIZE));
+        state.inventoryPage = Math.min(state.inventoryPage, pages);
+        const visible = people.slice((state.inventoryPage - 1) * PAGE_SIZE, state.inventoryPage * PAGE_SIZE);
+        $("inventory").innerHTML = people.length ? `<table><thead><tr><th>Identity</th><th>Role / department</th><th>Status</th><th>Devices</th><th>Manage</th></tr></thead><tbody>${visible.map((person) => {
+          const count = state.devices.filter((device) => device.identity_id === person.id).length;
+          return `<tr>
+            <td>${escapeHTML(person.name)}<span class="secondary">${escapeHTML(person.email)}</span></td>
+            <td>${escapeHTML(person.role)}<span class="secondary">${escapeHTML(person.department || "General")}</span></td>
+            <td><span class="pill ${person.active ? "good" : "bad"}">${person.active ? "Active" : "Inactive"}</span></td>
+            <td>${count}</td>
+            <td><details><summary>Edit identity</summary><form class="record-edit" data-identity-edit="${escapeHTML(person.id)}">
+              <label>Name<input name="name" type="text" required maxlength="200" value="${escapeHTML(person.name)}"></label>
+              <label>Email<input name="email" type="email" required maxlength="254" value="${escapeHTML(person.email)}"></label>
+              <label>Role<input name="role" type="text" required maxlength="80" value="${escapeHTML(person.role)}"></label>
+              <label>Department<input name="department" type="text" required maxlength="80" value="${escapeHTML(person.department || "General")}"></label>
+              <label class="check"><input name="active" type="checkbox" ${person.active ? "checked" : ""}> Active identity</label>
+              <button class="button primary small" type="submit">Save identity</button>
+            </form></details></td>
+          </tr>`;
+        }).join("")}</tbody></table>${paginationMarkup(people, state.inventoryPage, "inventory")}` : '<div class="empty">No identities match. Add one with the registration form.</div>';
+      } else {
+        const devices = state.devices.filter((device) => {
+          const person = state.identities.find((item) => item.id === device.identity_id);
+          return `${device.id} ${person?.name || ""} ${person?.email || ""}`.toLowerCase().includes(query);
+        });
+        const pages = Math.max(1, Math.ceil(devices.length / PAGE_SIZE));
+        state.inventoryPage = Math.min(state.inventoryPage, pages);
+        const visible = devices.slice((state.inventoryPage - 1) * PAGE_SIZE, state.inventoryPage * PAGE_SIZE);
+        $("inventory").innerHTML = devices.length ? `<table><thead><tr><th>Device</th><th>Owner</th><th>Posture</th><th>Risk</th><th>Manage</th></tr></thead><tbody>${visible.map((device) => {
+          const person = state.identities.find((item) => item.id === device.identity_id);
+          const healthy = device.compliant && device.encrypted && device.risk_score <= (state.policies.max_device_risk_score ?? 40);
+          return `<tr>
+            <td>${escapeHTML(device.id.slice(0, 8))}<span class="secondary">${device.encrypted ? "Encrypted" : "Unencrypted"} · ${escapeHTML(device.trust_state || "unknown")}</span></td>
+            <td>${escapeHTML(person?.name || "Unknown identity")}</td>
+            <td><span class="pill ${healthy ? "good" : "bad"}">${healthy ? "Healthy" : "Needs attention"}</span></td>
+            <td>${escapeHTML(device.risk_score)}/100</td>
+            <td><details><summary>Edit device</summary><form class="record-edit" data-device-edit="${escapeHTML(device.id)}">
+              <label>Risk score<input name="risk_score" type="number" min="0" max="100" required value="${escapeHTML(device.risk_score)}"></label>
+              <label class="check"><input name="compliant" type="checkbox" ${device.compliant ? "checked" : ""}> Compliant</label>
+              <label class="check"><input name="encrypted" type="checkbox" ${device.encrypted ? "checked" : ""}> Encrypted</label>
+              <label class="check"><input name="active" type="checkbox" ${device.active ? "checked" : ""}> Active device</label>
+              <button class="button primary small" type="submit">Save device</button>
+            </form></details></td>
+          </tr>`;
+        }).join("")}</tbody></table>${paginationMarkup(devices, state.inventoryPage, "inventory")}` : '<div class="empty">No devices match. Enroll a device after registering an identity.</div>';
+      }
+    }
+
+    function renderIntegrationStatus() {
+      $("integration-list").innerHTML = state.integrations.length
+        ? state.integrations.map((item) =>
+          `<div class="integration-item"><div><strong>${escapeHTML(item.name)}</strong><span class="integration-detail">${escapeHTML(item.detail)}</span></div><span class="pill ${item.connected ? "good" : "info"}">${item.connected ? "Active" : "Disconnected"}</span></div>`
+        ).join("")
+        : '<div class="empty">Integration status is unavailable.</div>';
+    }
+
+    function renderNetworkEvents() {
+      const status = state.ingestionStatus;
+      $("ingestion-status").textContent = status.connected
+        ? "Active"
+        : status.configured ? "Waiting" : "Not configured";
+      $("ingestion-status").className = `pill ${status.connected ? "good" : "info"}`;
+      $("ingestion-detail").textContent = status.connected
+        ? `${Number(status.events_ingested || 0).toLocaleString()} events read · ${Number(status.invalid_lines || 0).toLocaleString()} invalid lines · last read ${status.last_read_at ? new Date(status.last_read_at).toLocaleTimeString() : "—"}`
+        : status.last_error || "Configure ZTN_SURICATA_EVE_PATH to read a local Suricata EVE log.";
+      const events = state.networkEvents.slice(0, 20);
+      $("network-event-table").innerHTML = events.length
+        ? `<table><thead><tr><th>Event</th><th>Source → destination</th><th>Protocol</th><th>Signature / category</th><th>Time</th></tr></thead><tbody>${events.map((event) =>
+          `<tr><td>${escapeHTML(event.event_type)}</td><td>${escapeHTML(event.src_ip || "—")}${event.src_port ? `:${escapeHTML(event.src_port)}` : ""} → ${escapeHTML(event.dest_ip || "—")}${event.dest_port ? `:${escapeHTML(event.dest_port)}` : ""}</td><td>${escapeHTML(event.protocol || "—")}${event.app_protocol ? `<span class="secondary">${escapeHTML(event.app_protocol)}</span>` : ""}</td><td>${escapeHTML(event.signature || event.category || "—")}${event.category && event.signature ? `<span class="secondary">${escapeHTML(event.category)}</span>` : ""}</td><td>${escapeHTML(event.event_time ? new Date(event.event_time).toLocaleString() : new Date(event.created_at).toLocaleString())}</td></tr>`
+        ).join("")}</tbody></table>`
+        : '<div class="empty">No EVE events ingested yet. Connect a Suricata sensor using its local eve.json file.</div>';
+    }
+
+    function renderAuthEvents() {
+      const recent = state.authEvents.slice(0, 8);
+      $("auth-event-list").innerHTML = recent.length
+        ? recent.map((event) =>
+          `<div class="audit-item"><span class="audit-marker"></span><div><div class="audit-main">${escapeHTML(event.event_type.replaceAll("_", " "))} · ${event.success ? "success" : "failed"}</div><div class="audit-detail">${escapeHTML(event.remote_addr)}</div><div class="audit-time">${escapeHTML(new Date(event.created_at).toLocaleString())}</div></div></div>`
+        ).join("")
+        : '<div class="empty">No administrator sign-in events recorded.</div>';
+    }
+
+    function renderAudit() {
+      $("audit-list").innerHTML = state.audit.length ? state.audit.slice(0, 12).map((event) =>
+        `<div class="audit-item"><span class="audit-marker"></span><div><div class="audit-main">${escapeHTML(event.action.replaceAll(".", " "))}</div><div class="audit-detail">${escapeHTML(JSON.stringify(event.detail))}</div><div class="audit-time">${escapeHTML(new Date(event.created_at).toLocaleString())}</div></div></div>`).join("") :
+        '<div class="empty">Audit events will appear here as you use the console.</div>';
+    }
+
+    async function refresh({ quiet = false } = {}) {
+      if ($("dashboard-app").hidden) return;
+      try {
+        const [summary, alerts, policies, identities, devices, audit, flows, decisions, segments, rules, roles, integrations, authEvents, networkEvents, ingestion] = await Promise.all([
+          api("/api/summary"), api("/api/alerts"), api("/api/policies"),
+          api("/api/identities"), api("/api/devices"), api("/api/audit"),
+          api("/api/flows"), api("/api/decisions"), api("/api/network/segments"),
+          api("/api/network/firewall-rules"), api("/api/roles"),
+          api("/api/integrations"), api("/api/auth/events"),
+          api("/api/network/events"), api("/api/ingestion/status")
+        ]);
+        state.alerts = alerts.alerts;
+        state.policies = policies;
+        state.identities = identities.identities;
+        state.devices = devices.devices;
+        state.audit = audit.events;
+        state.flows = flows.flows;
+        state.decisions = decisions.decisions;
+        state.segments = segments.segments;
+        state.firewallRules = rules.rules;
+        state.roles = roles.roles;
+        state.integrations = integrations.integrations;
+        state.authEvents = authEvents.events;
+        state.networkEvents = networkEvents.events;
+        state.ingestionStatus = ingestion.suricata;
+        renderMetrics(summary);
+        renderSelects();
+        renderPolicies();
+        renderAlerts();
+        renderFlows();
+        renderDecisions();
+        renderInventory();
+        renderAudit();
+        renderIntegrationStatus();
+        renderAuthEvents();
+        renderNetworkEvents();
+        setConnection(true, "Connected · live");
+      } catch (error) {
+        if (error.status === 401) {
+          showAuth(false);
+          return;
+        }
+        setConnection(false, "Connection needed");
+        if (!quiet) showNotice(error.message, true);
+      }
+    }
+
+    async function submitForm(form, path, body, successMessage) {
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      try {
+        const result = await api(path, { method: "POST", body: JSON.stringify(body) });
+        form.reset();
+        await refresh({ quiet: true });
+        showNotice(typeof successMessage === "function" ? successMessage(result) : successMessage);
+      } catch (error) {
+        showNotice(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function patchInlineForm(form, path, body, successMessage) {
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      try {
+        await api(path, { method: "PATCH", body: JSON.stringify(body) });
+        await refresh({ quiet: true });
+        showNotice(successMessage);
+      } catch (error) {
+        showNotice(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    $("policy-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      submitForm(event.currentTarget, "/api/policies", {
+        name: $("policy-name").value.trim(),
+        resource: $("policy-resource").value.trim(),
+        roles: $("policy-roles").value.split(",").map((role) => role.trim()).filter(Boolean),
+        effect: $("policy-effect").value,
+        priority: Number($("policy-priority").value),
+        enabled: true
+      }, "Access policy created.");
+    });
+
+    $("identity-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      submitForm(event.currentTarget, "/api/identities", {
+        name: $("identity-name").value.trim(),
+        email: $("identity-email").value.trim(),
+        role: $("identity-role").value.trim(),
+        department: $("identity-department").value,
+        active: $("identity-active").checked
+      }, "Identity registered.");
+    });
+
+    $("segment-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      submitForm(event.currentTarget, "/api/network/segments", {
+        department: $("segment-department").value.trim(),
+        cidr: $("segment-cidr").value.trim()
+      }, "Department segment added. Existing identities must be assigned to a matching department.");
+    });
+
+    $("firewall-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const port = $("firewall-port").value;
+      submitForm(event.currentTarget, "/api/network/firewall-rules", {
+        name: $("firewall-name").value.trim(),
+        source_department: $("firewall-source").value,
+        destination_department: $("firewall-destination").value,
+        protocol: $("firewall-protocol").value,
+        destination_port: port ? Number(port) : null,
+        roles: [$("firewall-role").value],
+        effect: $("firewall-effect").value,
+        priority: Number($("firewall-priority").value),
+        enabled: true
+      }, "Firewall simulation rule added.");
+    });
+
+    $("role-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      submitForm(
+        event.currentTarget,
+        `/api/identities/${encodeURIComponent($("role-identity").value)}/access`,
+        {
+          role: $("role-assignment").value,
+          department: $("role-department").value
+        },
+        "Identity role and department updated."
+      );
+    });
+
+    $("device-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      submitForm(event.currentTarget, "/api/devices", {
+        identity_id: $("device-identity").value,
+        compliant: $("device-compliant").checked,
+        encrypted: $("device-encrypted").checked,
+        risk_score: Number($("device-risk").value)
+      }, "Device enrolled.");
+    });
+
+    document.addEventListener("submit", (event) => {
+      const form = event.target;
+      if (form.matches("[data-identity-edit]")) {
+        event.preventDefault();
+        const values = new FormData(form);
+        patchInlineForm(form, `/api/identities/${encodeURIComponent(form.dataset.identityEdit)}`, {
+          name: values.get("name"),
+          email: values.get("email"),
+          role: values.get("role"),
+          department: values.get("department"),
+          active: values.has("active")
+        }, "Identity updated.");
+      } else if (form.matches("[data-device-edit]")) {
+        event.preventDefault();
+        const values = new FormData(form);
+        patchInlineForm(form, `/api/devices/${encodeURIComponent(form.dataset.deviceEdit)}`, {
+          risk_score: Number(values.get("risk_score")),
+          compliant: values.has("compliant"),
+          encrypted: values.has("encrypted"),
+          active: values.has("active")
+        }, "Device posture updated.");
+      } else if (form.matches("[data-policy-edit]")) {
+        event.preventDefault();
+        const values = new FormData(form);
+        patchInlineForm(form, `/api/policies/${encodeURIComponent(form.dataset.policyEdit)}`, {
+          name: values.get("name"),
+          resource: values.get("resource"),
+          roles: values.get("roles").split(",").map((role) => role.trim()).filter(Boolean),
+          effect: values.get("effect"),
+          priority: Number(values.get("priority"))
+        }, "Access policy updated.");
+      }
+    });
+
+    $("access-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = event.currentTarget.querySelector('button[type="submit"]');
+      button.disabled = true;
+      try {
+        const result = await api("/api/access/decisions", {
+          method: "POST",
+          body: JSON.stringify({
+            identity_id: $("access-identity").value,
+            device_id: $("access-device").value,
+            resource: $("access-resource").value.trim()
+          })
+        });
+        const panel = $("decision-result");
+        panel.className = `result visible ${result.allowed ? "allowed" : "denied"}`;
+        panel.innerHTML = `<div class="result-title">${result.allowed ? "Access granted" : "Access denied"}</div><div class="result-detail">${escapeHTML(result.reason)}${result.policy_name ? ` · Policy: ${escapeHTML(result.policy_name)}` : ""}</div>`;
+        await refresh({ quiet: true });
+      } catch (error) {
+        showNotice(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $("telemetry-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      submitForm(event.currentTarget, "/api/telemetry", {
+        src_ip: $("flow-src").value.trim(),
+        dst_ip: $("flow-dst").value.trim(),
+        protocol: $("flow-protocol").value,
+        dst_port: $("flow-port").value ? Number($("flow-port").value) : null,
+        bytes_out: Number($("flow-out").value),
+        bytes_in: Number($("flow-in").value),
+        allowed: $("flow-allowed").checked,
+        identity_id: $("flow-identity").value || null,
+        device_id: $("flow-device").value || null
+      }, (result) => result.alerts.length
+        ? `${result.alerts.length} detection${result.alerts.length === 1 ? "" : "s"} created.`
+        : "Flow analyzed. No alert triggered.");
+    });
+
+    $("alert-search").addEventListener("input", () => {
+      state.alertPage = 1;
+      renderAlerts();
+    });
+    $("alert-filter").addEventListener("change", () => {
+      state.alertPage = 1;
+      renderAlerts();
+    });
+    $("posture-search").addEventListener("input", () => {
+      state.inventoryPage = 1;
+      renderInventory();
+    });
+    $("posture-tab").addEventListener("change", () => {
+      state.inventoryPage = 1;
+      renderInventory();
+    });
+    $("access-identity").addEventListener("change", renderDeviceSelect);
+    $("flow-identity").addEventListener("change", renderTelemetryDeviceSelect);
+    $("flow-search").addEventListener("input", renderFlows);
+    $("flow-filter").addEventListener("change", renderFlows);
+    $("refresh").addEventListener("click", () => refresh());
+
+    document.addEventListener("click", async (event) => {
+      const target = event.target;
+      const pageButton = target.closest("[data-page]");
+      if (pageButton) {
+        const key = pageButton.dataset.page === "alerts" ? "alertPage" : "inventoryPage";
+        state[key] = Math.max(1, state[key] + Number(pageButton.dataset.direction));
+        if (key === "alertPage") renderAlerts();
+        else renderInventory();
+        return;
+      }
+
+      const policyToggle = target.closest("[data-policy-toggle]");
+      const policyDelete = target.closest("[data-policy-delete]");
+      if (policyToggle || policyDelete) {
+        const button = policyToggle || policyDelete;
+        button.disabled = true;
+        try {
+          if (policyToggle) {
+            await api(`/api/policies/${encodeURIComponent(button.dataset.policyToggle)}`, {
+              method: "PATCH",
+              body: JSON.stringify({ enabled: button.dataset.enabled !== "true" })
+            });
+            showNotice(button.dataset.enabled === "true" ? "Policy disabled." : "Policy enabled.");
+          } else {
+            if (!window.confirm("Delete this access policy?")) {
+              button.disabled = false;
+              return;
+            }
+            await api(`/api/policies/${encodeURIComponent(button.dataset.policyDelete)}`, {
+              method: "DELETE"
+            });
+            showNotice("Access policy deleted.");
+          }
+          await refresh({ quiet: true });
+        } catch (error) {
+          button.disabled = false;
+          showNotice(error.message, true);
+        }
+        return;
+      }
+
+      const acknowledge = target.closest("[data-ack]");
+      if (!acknowledge) return;
+      acknowledge.disabled = true;
+      try {
+        await api(`/api/alerts/${encodeURIComponent(acknowledge.dataset.ack)}/ack`, { method: "POST" });
+        await refresh({ quiet: true });
+        showNotice("Alert acknowledged.");
+      } catch (error) {
+        acknowledge.disabled = false;
+        showNotice(error.message, true);
+      }
+    });
+
+    loadAuthState();
+    setInterval(() => refresh({ quiet: true }), 15000);
   </script>
 </body>
 </html>
