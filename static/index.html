@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ZTNA | Network Security Console</title>
+  <style>
+    :root { color-scheme: dark; font: 15px/1.5 system-ui, sans-serif; background: #0d1117; color: #e6edf3; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { padding: 1.2rem max(1rem, calc((100% - 1120px) / 2)); border-bottom: 1px solid #30363d; background: #161b22; }
+    header h1 { margin: 0; font-size: 1.25rem; } header p { margin: .25rem 0 0; color: #8b949e; }
+    main { max-width: 1120px; margin: auto; padding: 1.5rem 1rem 3rem; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: .8rem; }
+    .card, section { border: 1px solid #30363d; border-radius: 8px; background: #161b22; }
+    .card { padding: 1rem; } .card span { display: block; color: #8b949e; } .card strong { font-size: 1.6rem; }
+    .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 1rem; margin-top: 1rem; }
+    section { padding: 1rem; overflow: hidden; } h2 { margin: 0 0 .75rem; font-size: 1.05rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; } th, td { padding: .55rem .4rem; border-bottom: 1px solid #30363d; text-align: left; vertical-align: top; }
+    th { color: #8b949e; font-weight: 500; } td { overflow-wrap: anywhere; }
+    .muted { color: #8b949e; } .badge { border-radius: 999px; padding: .1rem .5rem; background: #30363d; }
+    .high, .denied { color: #ff7b72; } .medium { color: #d29922; } .ok { color: #3fb950; }
+    button { border: 1px solid #484f58; border-radius: 6px; background: #21262d; color: #e6edf3; padding: .35rem .65rem; cursor: pointer; }
+    button:hover { background: #30363d; } .toolbar { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; justify-content:space-between; margin: 0 0 1rem; }
+    .token { display:flex; gap:.4rem; } input { min-width:12rem; border:1px solid #484f58; border-radius:6px; background:#0d1117; color:#e6edf3; padding:.35rem .55rem; }
+    #error { color: #ff7b72; min-height: 1.5em; } .empty { color:#8b949e; text-align:center; }
+    @media (max-width: 520px) { main { padding: 1rem .65rem 2rem; } section { padding: .7rem; } table { font-size: .8rem; } }
+  </style>
+</head>
+<body>
+  <header><h1>Zero Trust Network Console</h1><p>Identity posture, access decisions, telemetry detections, and audit events</p></header>
+  <main>
+    <div class="toolbar"><span class="muted">Local MVP · data refreshes every 15 seconds</span><div class="token"><input id="api-token" type="password" autocomplete="off" placeholder="API token (if configured)" aria-label="API token"><button id="save-token">Save token</button><button id="refresh">Refresh now</button></div></div>
+    <div id="error" role="status"></div>
+    <div class="stats" id="stats"></div>
+    <div class="columns">
+      <section><h2>Detection alerts</h2><div id="alerts"></div></section>
+      <section><h2>Access policies</h2><div id="policies"></div></section>
+      <section><h2>Identities and devices</h2><div id="posture"></div></section>
+      <section><h2>Recent audit events</h2><div id="audit"></div></section>
+    </div>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+    async function get(path) {
+      const token = sessionStorage.getItem("ztna-api-token") || "";
+      const response = await fetch(path, { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error(`Request failed (${response.status})`);
+      return response.json();
+    }
+    function table(headers, rows) {
+      if (!rows.length) return '<p class="empty">No records yet</p>';
+      return `<table><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+    }
+    async function refresh() {
+      $("error").textContent = "";
+      try {
+        const [summary, alerts, policies, identities, devices, audit] = await Promise.all([
+          get("/api/summary"), get("/api/alerts"), get("/api/policies"),
+          get("/api/identities"), get("/api/devices"), get("/api/audit")
+        ]);
+        $("stats").innerHTML = Object.entries({
+          Identities: summary.identities, Devices: summary.devices,
+          "Open alerts": summary.open_alerts, "Flows (24h)": summary.flows_24h
+        }).map(([label, count]) => `<div class="card"><span>${esc(label)}</span><strong>${esc(count)}</strong></div>`).join("");
+        $("alerts").innerHTML = table(["Severity", "Detection", "Status", "Action"], alerts.alerts.map((alert) =>
+          `<tr><td class="${esc(alert.severity)}">${esc(alert.severity)}</td><td>${esc(alert.description)}</td><td>${alert.acknowledged ? "Acknowledged" : "Open"}</td><td>${alert.acknowledged ? "" : `<button data-ack="${esc(alert.id)}">Acknowledge</button>`}</td></tr>`));
+        $("policies").innerHTML = table(["Policy", "Resource", "Roles", "Effect"], policies.rules.map((rule) =>
+          `<tr><td>${esc(rule.name)}</td><td>${esc(rule.resource)}</td><td>${esc(rule.roles.join(", "))}</td><td>${esc(rule.effect)}</td></tr>`));
+        const identityRows = identities.identities.map((person) =>
+          `<tr><td>${esc(person.name)}<br><span class="muted">${esc(person.email)}</span></td><td>${esc(person.role)}</td><td>${person.active ? "Active" : "Inactive"}</td></tr>`);
+        const deviceRows = devices.devices.map((device) =>
+          `<tr><td>${esc(device.id.slice(0, 8))}</td><td>${device.compliant ? "Compliant" : "Non-compliant"}</td><td>${device.encrypted ? "Encrypted" : "Unencrypted"}</td><td>${esc(device.risk_score)}</td></tr>`);
+        $("posture").innerHTML = "<strong>Identities</strong>" + table(["Name", "Role", "State"], identityRows) +
+          "<strong>Devices</strong>" + table(["Device", "Posture", "Storage", "Risk"], deviceRows);
+        $("audit").innerHTML = table(["Time", "Action", "Details"], audit.events.map((event) =>
+          `<tr><td>${esc(new Date(event.created_at).toLocaleString())}</td><td>${esc(event.action)}</td><td>${esc(JSON.stringify(event.detail))}</td></tr>`));
+      } catch (error) { $("error").textContent = error.message; }
+    }
+    $("refresh").addEventListener("click", refresh);
+    $("api-token").value = sessionStorage.getItem("ztna-api-token") || "";
+    $("save-token").addEventListener("click", () => {
+      sessionStorage.setItem("ztna-api-token", $("api-token").value);
+      refresh();
+    });
+    document.addEventListener("click", async (event) => {
+      const button = event.target.closest("[data-ack]");
+      if (!button) return;
+      try {
+        const token = sessionStorage.getItem("ztna-api-token") || "";
+        const response = await fetch(`/api/alerts/${encodeURIComponent(button.dataset.ack)}/ack`, {
+          method: "POST", headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!response.ok) throw new Error(`Acknowledge failed (${response.status}); configure a token if required`);
+        await refresh();
+      } catch (error) { $("error").textContent = error.message; }
+    });
+    refresh();
+    setInterval(refresh, 15000);
+  </script>
+</body>
+</html>

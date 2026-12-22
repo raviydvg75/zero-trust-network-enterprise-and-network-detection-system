@@ -1,0 +1,17 @@
+{
+  "max_device_risk_score": 40,
+  "rules": [
+    {
+      "name": "analyst-read-dashboard",
+      "resource": "dashboard",
+      "roles": ["analyst", "admin"],
+      "effect": "allow"
+    },
+    {
+      "name": "admin-manage-network",
+      "resource": "network-management",
+      "roles": ["admin"],
+      "effect": "allow"
+    }
+  ]
+}
