@@ -186,6 +186,244 @@
       .form-grid { gap:10px; }
     }
     @media (max-width:390px) { .form-grid { grid-template-columns:1fr; } .form-grid .wide { grid-column:auto; } .brand small { display:none; } }
+
+    :root {
+      color-scheme:dark;
+      background:#080d15;
+      color:#e7edf7;
+      --panel:#101824;
+      --panel-raised:#141f2d;
+      --border:#223044;
+      --muted:#91a0b4;
+      --accent:#53dfbd;
+      --blue:#8eb6ff;
+      --red:#ff7f8e;
+      --amber:#f4c76d;
+    }
+    body {
+      background:
+        radial-gradient(ellipse at 12% -12%, #123a3b55 0, transparent 38rem),
+        radial-gradient(ellipse at 96% 8%, #1b305255 0, transparent 36rem),
+        #080d15;
+      color:#e7edf7;
+    }
+    .shell { max-width:1440px; padding:0 28px 48px; }
+    .topbar {
+      position:sticky;
+      top:0;
+      z-index:4;
+      height:72px;
+      background:#080d15d9;
+      border-bottom-color:#263346;
+      backdrop-filter:blur(18px);
+    }
+    .brand { gap:12px; letter-spacing:-.02em; }
+    .brand > span:last-child { display:grid; line-height:1.25; }
+    .brand small { margin-top:3px; color:var(--muted); font-size:10px; font-weight:450; letter-spacing:.015em; }
+    .brand-mark {
+      width:36px;
+      height:36px;
+      border:1px solid #6be6c544;
+      border-radius:11px;
+      background:linear-gradient(145deg,#38cfa9,#178b86);
+      box-shadow:0 5px 20px #28c6a328;
+    }
+    .connection { color:#b0bdcf; }
+    .dot.live { background:#53dfbd; box-shadow:0 0 12px #53dfbd99; }
+    .icon-button, .button {
+      color:#dce6f3;
+      background:#141e2b;
+      border-color:#2b3a4f;
+      border-radius:9px;
+      transition:background .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease;
+    }
+    .icon-button:hover, .button:hover { color:#f4f8ff; background:#1b2939; border-color:#425773; }
+    .button.primary {
+      color:#06231e;
+      background:linear-gradient(135deg,#62e8c2,#45c9aa);
+      border-color:#57d9b8;
+      box-shadow:0 5px 16px #2bc29b22;
+    }
+    .button.primary:hover { color:#041a17; background:#72edca; }
+    .intro { padding:30px 0 20px; }
+    .eyebrow {
+      display:block;
+      margin:0 0 8px;
+      color:#73dec0;
+      font-size:10px;
+      font-weight:700;
+      letter-spacing:.15em;
+      text-transform:uppercase;
+    }
+    h1 { font-size:clamp(25px,3vw,34px); letter-spacing:-.045em; }
+    .intro p { color:#9baac0; margin-top:6px; font-size:13px; }
+    .updated { color:#8d9cb1; }
+    .updated strong { display:inline-block; margin-top:3px; color:#d7e2f1; font-variant-numeric:tabular-nums; }
+    .metrics { gap:12px; }
+    .metric, .panel, .sensor-overview {
+      background:linear-gradient(150deg,#111b29f2,#0e1723f5);
+      border:1px solid #253449;
+      border-radius:15px;
+      box-shadow:0 12px 32px #00000014,inset 0 1px #ffffff08;
+    }
+    .metric {
+      position:relative;
+      overflow:hidden;
+      min-height:98px;
+      padding:17px 19px;
+    }
+    .metric::after {
+      position:absolute;
+      top:0;
+      left:19px;
+      width:32px;
+      height:2px;
+      background:#54d9b5;
+      border-radius:0 0 3px 3px;
+      content:"";
+      opacity:.8;
+    }
+    .metric-label { color:#9baac0; font-size:11px; }
+    .metric-value { margin-top:8px; color:#f2f6fc; font-size:29px; }
+    .metric-note { color:#8595aa; font-size:10px; }
+    .sensor-overview {
+      margin-top:13px;
+      padding:20px 21px 16px;
+      background:
+        radial-gradient(ellipse at 0 0,#17473e55,transparent 36rem),
+        linear-gradient(120deg,#101d27,#111a27 62%,#111c2c);
+      border-color:#2c4b50;
+    }
+    .sensor-overview-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+    .sensor-title { display:flex; align-items:center; gap:13px; min-width:0; }
+    .sensor-kicker { color:#78d9bd; font-size:9px; font-weight:750; letter-spacing:.16em; text-transform:uppercase; }
+    .sensor-title h2 { margin-top:2px; color:#eaf3f3; font-size:16px; }
+    .sensor-description { margin-top:3px; color:#97a9b5; font-size:11px; }
+    .sensor-pulse {
+      flex:0 0 auto;
+      width:11px;
+      height:11px;
+      border:2px solid #7f8da0;
+      border-radius:50%;
+      background:#536175;
+    }
+    .sensor-pulse.live {
+      border-color:#72edc9;
+      background:#50d7b1;
+      box-shadow:0 0 0 5px #43d5ad1b,0 0 18px #4bd7b188;
+      animation:sensor-pulse 2.4s ease-in-out infinite;
+    }
+    .sensor-link { display:flex; align-items:center; gap:8px; flex:0 0 auto; font-size:11px; }
+    .sensor-link span { color:#77dec0; }
+    .sensor-stats {
+      display:grid;
+      grid-template-columns:repeat(4,minmax(0,1fr));
+      margin-top:20px;
+      padding-top:15px;
+      border-top:1px solid #294044;
+    }
+    .sensor-stat { display:grid; align-content:start; gap:3px; padding:0 16px; border-right:1px solid #293745; }
+    .sensor-stat:first-child { padding-left:0; }
+    .sensor-stat:last-child { border-right:0; }
+    .sensor-stat > span { color:#91a2ae; font-size:10px; }
+    .sensor-stat strong { color:#eef6fa; font-size:20px; line-height:1.25; font-variant-numeric:tabular-nums; }
+    .sensor-stat small { color:#6f8191; font-size:9px; }
+    .sensor-stat .sensor-last-seen { font-size:15px; }
+    .sensor-event-mix { display:flex; flex-wrap:wrap; gap:6px; min-height:22px; margin-top:13px; }
+    .sensor-kind { display:inline-flex; align-items:center; gap:6px; padding:3px 8px; border:1px solid #2a3d48; border-radius:999px; background:#0b141ddd; color:#9babbc; font-size:9px; }
+    .sensor-kind strong { color:#dce9ef; font-size:9px; font-variant-numeric:tabular-nums; }
+    .sensor-kind::before { width:5px; height:5px; border-radius:50%; background:#8093aa; content:""; }
+    .sensor-kind.flow::before { background:#62c7ff; }
+    .sensor-kind.alert::before { background:#ff7f8e; }
+    .sensor-kind.anomaly::before { background:#f4c76d; }
+    .layout { gap:15px; margin-top:15px; grid-template-columns:minmax(0,1.3fr) minmax(330px,.7fr); }
+    .stack { gap:15px; }
+    .panel { padding:19px; }
+    .panel-heading { margin-bottom:15px; align-items:center; }
+    h2 { color:#e5edf8; font-size:14px; letter-spacing:-.015em; }
+    .subheading { color:#8595aa; font-size:10px; }
+    .section-label { color:#75cdb7; }
+    .toolbar { gap:9px; margin-bottom:13px; }
+    .field, select, input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="search"], input[type="url"] {
+      color:#e5edf7;
+      background:#0b131e;
+      border-color:#29384b;
+      border-radius:8px;
+    }
+    .field:focus, select:focus, input:focus { border-color:#4ac9a7; box-shadow:0 0 0 3px #4ac9a71c; }
+    input::placeholder { color:#68788d; opacity:1; }
+    select option { color:#e5edf7; background:#111b29; }
+    label { color:#aab8ca; }
+    .check { color:#aab8ca; }
+    .table-wrap { border-radius:9px; }
+    table { font-size:11px; }
+    th { color:#718399; font-size:9px; letter-spacing:.08em; }
+    th,td { border-bottom-color:#202d3e; }
+    tbody tr:hover { background:#ffffff06; }
+    td { color:#c2cede; }
+    .secondary { color:#8090a5; }
+    .pill { border-color:#2b394b; color:#aab8ca; background:#111a26; border-radius:999px; padding:3px 8px; }
+    .pill.good { color:#75e4c1; border-color:#276457; background:#12352f; }
+    .pill.warn { color:#f4ce79; border-color:#67552d; background:#332a17; }
+    .pill.bad { color:#ff9ba5; border-color:#713b46; background:#381e28; }
+    .pill.info { color:#9abfff; border-color:#354d70; background:#17263d; }
+    .empty { color:#8191a6; padding:22px 10px; }
+    .policy { border-color:#263447; background:#0e1723; border-radius:9px; }
+    .policy strong { color:#dce6f3; }
+    .policy-edit, .record-edit { border-color:#2b3a4e; background:#111b29; border-radius:9px; }
+    .policy-edit { box-shadow:0 12px 34px #0008; }
+    .policy details summary { color:#8eb6ff; }
+    .integration-item { border-bottom-color:#263447; }
+    .integration-item strong { color:#d6e0ed; }
+    .integration-detail { color:#8292a7; }
+    .result { border-color:#2b3b4e; background:#111b29; }
+    .result.allowed { border-color:#276457; }
+    .result.denied { border-color:#713b46; }
+    .result.allowed .result-title { color:#75e4c1; }
+    .result.denied .result-title { color:#ff9ba5; }
+    .audit-item { border-bottom-color:#243144; }
+    .audit-marker { background:#64d8b8; }
+    .audit-main { color:#cbd7e6; }
+    .audit-detail, .audit-time { color:#8191a6; }
+    .footer { color:#718096; }
+    .auth-card {
+      background:linear-gradient(150deg,#131e2c,#0d1520);
+      border-color:#29384b;
+      border-radius:18px;
+      box-shadow:0 24px 80px #0006,inset 0 1px #ffffff0a;
+    }
+    .auth-brand { color:#e8eff8; }
+    .auth-copy { color:#91a0b4; }
+    .password-toggle { color:#91a0b4; }
+    .password-toggle:hover { color:#e5edf7; background:#ffffff0b; }
+    .auth-link { color:#8eb6ff; }
+    .auth-link:hover { color:#b7d0ff; }
+    .settings-dialog { background:#101824; border-color:#29384b; box-shadow:0 24px 80px #0009; }
+    .settings-dialog::backdrop { background:#02060cbf; backdrop-filter:blur(5px); }
+    .settings-section { border-top-color:#29384b; }
+    #notice { color:#e3edf8; border-color:#33445a; background:#152131; box-shadow:0 10px 32px #0007; }
+    #notice.error { color:#ff9ba5; border-color:#713b46; }
+    .pagination { color:#8494a9; }
+    @keyframes sensor-pulse { 50% { box-shadow:0 0 0 8px #43d5ad10,0 0 18px #4bd7b855; } }
+    @media (max-width:900px) { .layout { grid-template-columns:1fr; } }
+    @media (max-width:650px) {
+      .shell { padding:0 14px 36px; }
+      .topbar { height:66px; }
+      .intro { padding:25px 0 18px; }
+      .metric { min-height:92px; padding:15px; }
+      .metric::after { left:15px; }
+      .sensor-overview { padding:17px 15px 14px; }
+      .sensor-stats { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:15px; }
+      .sensor-stat:nth-child(2) { border-right:0; }
+      .sensor-stat:nth-child(3) { padding-left:0; }
+      .sensor-stat strong { font-size:18px; }
+      .sensor-stat .sensor-last-seen { font-size:14px; }
+      .panel { padding:15px; }
+    }
+    @media (max-width:390px) {
+      .sensor-overview-heading { align-items:flex-start; flex-direction:column; }
+      .sensor-link { align-self:flex-end; }
+    }
   </style>
 </head>
 <body>
@@ -247,6 +485,27 @@
         <article class="metric"><div class="metric-label">Network records</div><div class="metric-value"><span id="flow-count">—</span><span class="metric-note">last 24 hours</span></div></article>
       </section>
 
+      <section class="sensor-overview" id="sensor-overview" aria-label="Live Suricata sensor overview">
+        <div class="sensor-overview-heading">
+          <div class="sensor-title">
+            <span class="sensor-pulse" id="sensor-pulse"></span>
+            <div>
+              <div class="sensor-kicker">Network sensor</div>
+              <h2 id="sensor-state-title">Waiting for Suricata</h2>
+              <div class="sensor-description" id="sensor-state-detail">Connect an EVE source to see live network telemetry.</div>
+            </div>
+          </div>
+          <a class="button sensor-link" href="#source-logs">Inspect events <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="sensor-stats">
+          <div class="sensor-stat"><span>Events received</span><strong id="sensor-event-count">0</strong><small>all time</small></div>
+          <div class="sensor-stat"><span>Flows observed</span><strong id="sensor-flow-count">0</strong><small>latest records</small></div>
+          <div class="sensor-stat"><span>Alerts &amp; anomalies</span><strong id="sensor-alert-count">0</strong><small>latest records</small></div>
+          <div class="sensor-stat"><span>Last event</span><strong class="sensor-last-seen" id="sensor-last-seen">—</strong><small id="sensor-source-label">No sensor source</small></div>
+        </div>
+        <div class="sensor-event-mix" id="sensor-event-mix" aria-live="polite"></div>
+      </section>
+
       <div class="layout">
         <div class="stack">
           <section class="panel" id="detections">
@@ -259,10 +518,10 @@
           </section>
 
           <section class="panel" id="network-activity">
-            <div class="panel-heading"><div><h2>Recent network activity</h2><div class="subheading">Flow records submitted to the detector</div></div><span class="pill info" id="flow-total">0 flows</span></div>
+            <div class="panel-heading"><div><h2>Recent network activity</h2><div class="subheading">Submitted telemetry and live Suricata-observed flows</div></div><span class="pill info" id="flow-total">0 flows</span></div>
             <div class="toolbar">
               <input class="search" id="flow-search" type="search" placeholder="Search IP, protocol, or identity…" aria-label="Search network flows">
-              <select class="filter" id="flow-filter" aria-label="Filter network flows"><option value="all">All flows</option><option value="blocked">Blocked</option><option value="allowed">Allowed</option></select>
+              <select class="filter" id="flow-filter" aria-label="Filter network flows"><option value="all">All flows</option><option value="sensor">Sensor flows</option><option value="blocked">Blocked</option><option value="allowed">Allowed</option></select>
             </div>
             <div class="table-wrap" id="flow-table"></div>
           </section>
@@ -747,6 +1006,57 @@
       $("last-updated").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     }
 
+    function relativeTime(value) {
+      const timestamp = Date.parse(value || "");
+      if (!Number.isFinite(timestamp)) return "—";
+      const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+      if (seconds < 60) return `${seconds}s ago`;
+      if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+      if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+      return `${Math.floor(seconds / 86400)}d ago`;
+    }
+
+    function renderSensorOverview() {
+      const status = state.ingestionStatus || {};
+      const events = state.networkEvents || [];
+      const connected = Boolean(status.connected);
+      const sourceLabel = status.remote_ingest_enabled
+        ? connected ? "HTTPS sensor relay" : "HTTPS relay configured"
+        : status.running ? "Local EVE file" : status.configured ? "Local EVE source" : "No sensor source";
+      const title = connected
+        ? "Sensor streaming"
+        : status.configured ? "Waiting for telemetry" : "Sensor not configured";
+      const detail = connected
+        ? status.remote_ingest_enabled
+          ? "Authenticated Suricata events are arriving over HTTPS."
+          : "Suricata is actively monitoring its configured EVE log."
+        : status.last_error || "Configure a Suricata EVE source to monitor live traffic.";
+      const typeCounts = events.reduce((counts, event) => {
+        counts[event.event_type] = (counts[event.event_type] || 0) + 1;
+        return counts;
+      }, {});
+      const detectionCount = (typeCounts.alert || 0) + (typeCounts.anomaly || 0);
+
+      $("sensor-pulse").classList.toggle("live", connected);
+      $("sensor-state-title").textContent = title;
+      $("sensor-state-detail").textContent = detail;
+      $("sensor-event-count").textContent = Number(status.events_ingested || 0).toLocaleString();
+      $("sensor-flow-count").textContent = Number(typeCounts.flow || 0).toLocaleString();
+      $("sensor-alert-count").textContent = detectionCount.toLocaleString();
+      $("sensor-last-seen").textContent = relativeTime(status.last_event_at);
+      $("sensor-last-seen").title = status.last_event_at
+        ? new Date(status.last_event_at).toLocaleString()
+        : "No event received yet";
+      $("sensor-source-label").textContent = sourceLabel;
+      const sensorKinds = ["flow", "alert", "anomaly"]
+        .filter((type) => typeCounts[type])
+        .map((type) =>
+          `<span class="sensor-kind ${type}">${escapeHTML(type)} <strong>${Number(typeCounts[type]).toLocaleString()}</strong></span>`
+        ).join("");
+      $("sensor-event-mix").innerHTML = sensorKinds ||
+        '<span class="sensor-kind">Waiting for flow and detection records</span>';
+    }
+
     function renderSelects() {
       const options = state.identities.map((person) =>
         `<option value="${escapeHTML(person.id)}">${escapeHTML(person.name)} — ${escapeHTML(person.role)} · ${escapeHTML(person.department || "General")}</option>`).join("");
@@ -900,22 +1210,54 @@
     function renderFlows() {
       const query = $("flow-search").value.trim().toLowerCase();
       const filter = $("flow-filter").value;
-      const filtered = state.flows.filter((flow) => {
+      const observedFlows = [
+        ...state.flows.map((flow) => ({ ...flow, _source: "telemetry" })),
+        ...state.networkEvents
+          .filter((event) => event.event_type === "flow")
+          .map((event) => ({
+            id: event.id,
+            src_ip: event.src_ip,
+            dst_ip: event.dest_ip,
+            protocol: event.protocol,
+            dst_port: event.dest_port,
+            bytes_out: event.bytes_toserver,
+            bytes_in: event.bytes_toclient,
+            created_at: event.event_time || event.created_at,
+            allowed: null,
+            policy_allowed: null,
+            policy_reason: "",
+            identity_id: null,
+            source_segment: null,
+            destination_segment: null,
+            _source: "suricata"
+          }))
+      ].sort((a, b) => Date.parse(b.created_at || "") - Date.parse(a.created_at || ""));
+      const filtered = observedFlows.filter((flow) => {
         const owner = state.identities.find((person) => person.id === flow.identity_id);
         const searchText = `${flow.src_ip} ${flow.dst_ip} ${flow.protocol} ${owner?.name || ""} ${owner?.email || ""}`.toLowerCase();
+        const sensorFlow = flow._source === "suricata";
         return (!query || searchText.includes(query)) &&
-          (filter === "all" || (filter === "blocked" && !flow.allowed) || (filter === "allowed" && flow.allowed));
+          (filter === "all" ||
+            (filter === "sensor" && sensorFlow) ||
+            (filter === "blocked" && !sensorFlow && !flow.allowed) ||
+            (filter === "allowed" && !sensorFlow && flow.allowed));
       });
-      $("flow-total").textContent = `${state.flows.length} flow${state.flows.length === 1 ? "" : "s"}`;
-      $("flow-table").innerHTML = filtered.length ? `<table><thead><tr><th>Source → destination</th><th>Protocol / segments</th><th>Volume</th><th>Observed</th><th>Policy simulator</th><th>Time</th></tr></thead><tbody>${filtered.map((flow) => {
+      $("flow-total").textContent = `${observedFlows.length} flow${observedFlows.length === 1 ? "" : "s"}`;
+      $("flow-table").innerHTML = filtered.length ? `<table><thead><tr><th>Source → destination</th><th>Protocol / segments</th><th>Volume</th><th>Observed</th><th>Policy simulator</th><th>Source</th><th>Time</th></tr></thead><tbody>${filtered.map((flow) => {
         const owner = state.identities.find((person) => person.id === flow.identity_id);
-        const volume = Number(flow.bytes_out) + Number(flow.bytes_in);
+        const sensorFlow = flow._source === "suricata";
+        const bytesOut = Number(flow.bytes_out || 0);
+        const bytesIn = Number(flow.bytes_in || 0);
+        const hasVolume = flow.bytes_out !== null && flow.bytes_out !== undefined ||
+          flow.bytes_in !== null && flow.bytes_in !== undefined;
+        const volume = bytesOut + bytesIn;
         const verdict = flow.policy_allowed === null || flow.policy_allowed === undefined
           ? "Not configured" : flow.policy_allowed ? "Allowed" : "Denied";
         const verdictClass = flow.policy_allowed === null || flow.policy_allowed === undefined
           ? "info" : flow.policy_allowed ? "good" : "bad";
-        return `<tr><td>${escapeHTML(flow.src_ip)} → ${escapeHTML(flow.dst_ip)}<span class="secondary">${escapeHTML(owner?.name || "Unlinked flow")}</span></td><td>${escapeHTML(flow.protocol)}${flow.dst_port ? `:${escapeHTML(flow.dst_port)}` : ""}<span class="secondary">${escapeHTML(flow.source_segment || "—")} → ${escapeHTML(flow.destination_segment || "—")}</span></td><td>${volume.toLocaleString()} B<span class="secondary">↑ ${Number(flow.bytes_out).toLocaleString()} · ↓ ${Number(flow.bytes_in).toLocaleString()}</span></td><td><span class="pill ${flow.allowed ? "good" : "bad"}">${flow.allowed ? "Allowed" : "Blocked"}</span></td><td><span class="pill ${verdictClass}">${verdict}</span><span class="secondary">${escapeHTML(flow.policy_reason || "")}</span></td><td>${escapeHTML(new Date(flow.created_at).toLocaleTimeString())}</td></tr>`;
-      }).join("")}</tbody></table>` : `<div class="empty">${state.flows.length ? "No flows match these filters." : "No flow records yet. Submit telemetry to see network activity."}</div>`;
+        const time = Date.parse(flow.created_at || "");
+        return `<tr><td>${escapeHTML(flow.src_ip || "—")} → ${escapeHTML(flow.dst_ip || "—")}<span class="secondary">${escapeHTML(owner?.name || (sensorFlow ? "Observed by Suricata" : "Unlinked flow"))}</span></td><td>${escapeHTML(flow.protocol || "—")}${flow.dst_port ? `:${escapeHTML(flow.dst_port)}` : ""}<span class="secondary">${escapeHTML(flow.source_segment || "—")} → ${escapeHTML(flow.destination_segment || "—")}</span></td><td>${hasVolume ? `${volume.toLocaleString()} B<span class="secondary">↑ ${bytesOut.toLocaleString()} · ↓ ${bytesIn.toLocaleString()}</span>` : "—"}</td><td><span class="pill ${sensorFlow ? "info" : flow.allowed ? "good" : "bad"}">${sensorFlow ? "Observed" : flow.allowed ? "Allowed" : "Blocked"}</span></td><td><span class="pill ${sensorFlow ? "info" : verdictClass}">${sensorFlow ? "No decision" : verdict}</span><span class="secondary">${escapeHTML(sensorFlow ? "No access verdict supplied" : flow.policy_reason || "")}</span></td><td><span class="pill ${sensorFlow ? "good" : ""}">${sensorFlow ? "Suricata EVE" : "Submitted"}</span></td><td>${Number.isFinite(time) ? escapeHTML(new Date(time).toLocaleTimeString()) : "—"}</td></tr>`;
+      }).join("")}</tbody></table>` : `<div class="empty">${observedFlows.length ? "No flows match these filters." : "No flow records yet. Connect a Suricata sensor or submit telemetry to start monitoring."}</div>`;
     }
 
     function renderDecisions() {
@@ -994,12 +1336,12 @@
         : status.configured ? "Waiting" : "Not configured";
       $("ingestion-status").className = `pill ${status.connected ? "good" : "info"}`;
       $("ingestion-detail").textContent = status.connected
-        ? `${Number(status.events_ingested || 0).toLocaleString()} events read · ${Number(status.invalid_lines || 0).toLocaleString()} invalid lines · last read ${status.last_read_at ? new Date(status.last_read_at).toLocaleTimeString() : "—"}`
+        ? `${Number(status.events_ingested || 0).toLocaleString()} events received · ${Number(status.invalid_lines || 0).toLocaleString()} invalid lines · last event ${relativeTime(status.last_event_at)}`
         : status.last_error || "Configure ZTN_SURICATA_EVE_PATH to read a local Suricata EVE log.";
       const events = state.networkEvents.slice(0, 20);
       $("network-event-table").innerHTML = events.length
         ? `<table><thead><tr><th>Event</th><th>Source → destination</th><th>Protocol</th><th>Signature / category</th><th>Time</th></tr></thead><tbody>${events.map((event) =>
-          `<tr><td>${escapeHTML(event.event_type)}</td><td>${escapeHTML(event.src_ip || "—")}${event.src_port ? `:${escapeHTML(event.src_port)}` : ""} → ${escapeHTML(event.dest_ip || "—")}${event.dest_port ? `:${escapeHTML(event.dest_port)}` : ""}</td><td>${escapeHTML(event.protocol || "—")}${event.app_protocol ? `<span class="secondary">${escapeHTML(event.app_protocol)}</span>` : ""}</td><td>${escapeHTML(event.signature || event.category || "—")}${event.category && event.signature ? `<span class="secondary">${escapeHTML(event.category)}</span>` : ""}</td><td>${escapeHTML(event.event_time ? new Date(event.event_time).toLocaleString() : new Date(event.created_at).toLocaleString())}</td></tr>`
+          `<tr><td><span class="pill ${["alert", "anomaly"].includes(event.event_type) ? event.event_type === "alert" ? "bad" : "warn" : event.event_type === "flow" ? "info" : ""}">${escapeHTML(event.event_type)}</span></td><td>${escapeHTML(event.src_ip || "—")}${event.src_port ? `:${escapeHTML(event.src_port)}` : ""} → ${escapeHTML(event.dest_ip || "—")}${event.dest_port ? `:${escapeHTML(event.dest_port)}` : ""}</td><td>${escapeHTML(event.protocol || "—")}${event.app_protocol ? `<span class="secondary">${escapeHTML(event.app_protocol)}</span>` : ""}</td><td>${escapeHTML(event.signature || event.category || "—")}${event.category && event.signature ? `<span class="secondary">${escapeHTML(event.category)}</span>` : ""}</td><td>${escapeHTML(event.event_time ? new Date(event.event_time).toLocaleString() : new Date(event.created_at).toLocaleString())}</td></tr>`
         ).join("")}</tbody></table>`
         : '<div class="empty">No EVE events ingested yet. Connect a Suricata sensor using its local eve.json file.</div>';
     }
@@ -1045,6 +1387,7 @@
         state.networkEvents = networkEvents.events;
         state.ingestionStatus = ingestion.suricata;
         renderMetrics(summary);
+        renderSensorOverview();
         renderSelects();
         renderPolicies();
         renderAlerts();
