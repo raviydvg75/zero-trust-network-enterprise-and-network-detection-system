@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .service import NotFoundError, ZTNAService
+from .splunk import SplunkHECExporter
 from .suricata import SuricataEveIngestor, normalize_eve_event
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,6 +36,9 @@ class ZTNHTTPServer(ThreadingHTTPServer):
         ingestor = getattr(self, "ingestor", None)
         if ingestor is not None:
             ingestor.stop()
+        exporter = getattr(self, "splunk_exporter", None)
+        if exporter is not None:
+            exporter.stop()
         super().server_close()
 
 
@@ -317,7 +321,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"events": service.list_auth_events()})
         elif path == "/api/integrations":
             status = self._ingestion_status()
-            self._json(200, {"integrations": service.list_integrations(status)})
+            exporter = getattr(self.server, "splunk_exporter", None)
+            self._json(200, {"integrations": service.list_integrations(
+                status, exporter.status() if exporter is not None else None
+            )})
         elif path == "/api/ingestion/status":
             self._json(200, {"suricata": self._ingestion_status()})
         elif path == "/api/network/events":
@@ -690,6 +697,8 @@ def create_server(host=None, port=None, db_path=None, api_token=None, policy_pat
     db_path = db_path or os.environ.get("ZTN_DB_PATH", str(ROOT / "data" / "ztna.db"))
     api_token = api_token if api_token is not None else os.environ.get("ZTN_API_TOKEN", "")
     ingest_token = os.environ.get("ZTN_INGEST_TOKEN", "")
+    splunk_url = os.environ.get("ZTN_SPLUNK_HEC_URL", "").strip()
+    splunk_token = os.environ.get("ZTN_SPLUNK_HEC_TOKEN", "").strip()
     policy_path = policy_path or os.environ.get(
         "ZTN_POLICY_PATH", str(ROOT / "config" / "policies.json")
     )
@@ -705,6 +714,10 @@ def create_server(host=None, port=None, db_path=None, api_token=None, policy_pat
         raise ValueError(
             "ZTN_INGEST_TOKEN must contain at least 32 non-whitespace ASCII characters when configured"
         )
+    if bool(splunk_url) != bool(splunk_token):
+        raise ValueError(
+            "configure ZTN_SPLUNK_HEC_URL and ZTN_SPLUNK_HEC_TOKEN together"
+        )
     if not _is_loopback(host) and len(api_token) < 32:
         raise ValueError(
             "ZTN_API_TOKEN must contain at least 32 characters when binding to a non-loopback address"
@@ -719,6 +732,11 @@ def create_server(host=None, port=None, db_path=None, api_token=None, policy_pat
     threshold = int(os.environ.get("ZTN_EGRESS_ALERT_BYTES", "100000000"))
     service = ZTNAService(db_path, policy_path, threshold)
     try:
+        splunk_exporter = (
+            SplunkHECExporter(service.storage, splunk_url, splunk_token)
+            if splunk_url
+            else None
+        )
         admin_config = {
             "username": os.environ.get("ZTN_ADMIN_USERNAME", ""),
             "password": os.environ.get("ZTN_ADMIN_PASSWORD", ""),
@@ -742,6 +760,8 @@ def create_server(host=None, port=None, db_path=None, api_token=None, policy_pat
         service.close()
         raise
     http_server.service = service
+    http_server.splunk_exporter = splunk_exporter
+    service.set_siem_exporter(splunk_exporter)
     http_server.api_token = api_token
     http_server.ingest_token = ingest_token
     http_server.sessions = {}
@@ -752,6 +772,8 @@ def create_server(host=None, port=None, db_path=None, api_token=None, policy_pat
     http_server.reset_last_sent = None
     http_server.secure_cookie = secure_cookie
     http_server.ingestor = None
+    if splunk_exporter is not None:
+        splunk_exporter.start()
     suricata_path = os.environ.get("ZTN_SURICATA_EVE_PATH", "").strip()
     if suricata_path:
         try:

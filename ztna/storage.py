@@ -167,6 +167,17 @@ class Storage:
                     password_hash BLOB NOT NULL,
                     created_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS siem_outbox (
+                    id TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    next_attempt_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    delivered_at TEXT,
+                    last_error TEXT
+                );
+                CREATE INDEX IF NOT EXISTS idx_siem_outbox_pending
+                    ON siem_outbox(delivered_at, next_attempt_at, created_at);
                 """
             )
             self.connection.executescript(
@@ -725,6 +736,96 @@ class Storage:
                 (source,),
             ).fetchone()
         return dict(row)
+
+    def enqueue_siem_event(self, event_id, payload):
+        created_at = utc_now()
+        with self.lock:
+            cursor = self.connection.execute(
+                """
+                INSERT OR IGNORE INTO siem_outbox
+                    (id, payload, attempts, next_attempt_at, created_at)
+                VALUES (?, ?, 0, ?, ?)
+                """,
+                (
+                    event_id,
+                    json.dumps(payload, sort_keys=True, separators=(",", ":")),
+                    created_at,
+                    created_at,
+                ),
+            )
+            if cursor.rowcount:
+                self.connection.commit()
+        return cursor.rowcount > 0
+
+    def pending_siem_events(self, limit=25):
+        now = utc_now()
+        with self.lock:
+            rows = self.connection.execute(
+                """
+                SELECT id, payload, attempts, created_at
+                FROM siem_outbox
+                WHERE delivered_at IS NULL AND next_attempt_at <= ?
+                ORDER BY created_at, rowid
+                LIMIT ?
+                """,
+                (now, max(1, min(int(limit), 100))),
+            ).fetchall()
+        events = []
+        for row in rows:
+            event = dict(row)
+            event["payload"] = json.loads(event["payload"])
+            events.append(event)
+        return events
+
+    def mark_siem_event_delivered(self, event_id, delivered_at):
+        with self.lock:
+            self.connection.execute(
+                """
+                UPDATE siem_outbox
+                SET delivered_at = ?, last_error = NULL
+                WHERE id = ? AND delivered_at IS NULL
+                """,
+                (delivered_at, event_id),
+            )
+            self.connection.execute(
+                """
+                DELETE FROM siem_outbox
+                WHERE delivered_at IS NOT NULL
+                  AND id IN (
+                    SELECT id FROM siem_outbox
+                    WHERE delivered_at IS NOT NULL
+                    ORDER BY delivered_at DESC
+                    LIMIT -1 OFFSET 10000
+                  )
+                """
+            )
+            self.connection.commit()
+
+    def mark_siem_event_failed(self, event_id, error, next_attempt_at):
+        with self.lock:
+            self.connection.execute(
+                """
+                UPDATE siem_outbox
+                SET attempts = attempts + 1, next_attempt_at = ?, last_error = ?
+                WHERE id = ? AND delivered_at IS NULL
+                """,
+                (next_attempt_at, error[:240], event_id),
+            )
+            self.connection.commit()
+            row = self.connection.execute(
+                "SELECT attempts FROM siem_outbox WHERE id = ?", (event_id,)
+            ).fetchone()
+        return int(row["attempts"]) if row else 0
+
+    def siem_outbox_summary(self):
+        with self.lock:
+            pending = self.connection.execute(
+                "SELECT COUNT(*) FROM siem_outbox WHERE delivered_at IS NULL"
+            ).fetchone()[0]
+            latest = self.connection.execute(
+                "SELECT MAX(delivered_at) FROM siem_outbox"
+            ).fetchone()[0]
+        return {"pending": int(pending), "last_delivered_at": latest}
 
     def list_flows(self, limit=100):
         with self.lock:

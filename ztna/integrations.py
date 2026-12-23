@@ -22,7 +22,7 @@ INTEGRATION_REQUIREMENTS = {
 }
 
 
-def integration_status(suricata_status=None):
+def integration_status(suricata_status=None, splunk_status=None):
     statuses = []
     for integration_id, (name, required_variables) in INTEGRATION_REQUIREMENTS.items():
         configured_variables = [
@@ -45,6 +45,10 @@ def integration_status(suricata_status=None):
                     suricata_status.get("last_error")
                     or "Disconnected · waiting for a readable EVE log"
                 )
+        elif integration_id == "splunk" and splunk_status is not None:
+            configured = bool(splunk_status.get("configured"))
+            connected = bool(splunk_status.get("connected"))
+            detail = splunk_status.get("detail", "Disconnected · waiting for delivery")
         elif not configured:
             connected = False
             detail = "Disconnected · configuration incomplete"

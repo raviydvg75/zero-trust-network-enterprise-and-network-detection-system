@@ -10,8 +10,8 @@ This is a **functional prototype, not a production-ready commercial security
 platform**. The firewall verdicts are simulated. Suricata must be installed
 and configured separately on a network you are authorized to monitor. The app
 does not capture packets, scan networks, enforce firewall rules, or connect to
-Active Directory. OPNsense, Splunk, and Keycloak are documented integration
-points whose connectors are not implemented.
+Active Directory. Splunk HEC is supported as an optional outbound event sink;
+OPNsense and Keycloak connectors are not implemented.
 
 ## Features
 
@@ -157,23 +157,40 @@ Keep this process running for live forwarding. Its cursor lets it resume after
 a restart; the API deduplicates retried events. Use `--file` or
 `ZTN_SURICATA_EVE_PATH` if the EVE file is elsewhere.
 
-`GET /api/integrations` reports the other integration points honestly as
-disconnected. OPNsense, Splunk, and Keycloak configuration variables alone do
-not make those connectors operational.
+`GET /api/integrations` reports whether Suricata is active and whether Splunk
+has accepted recent event deliveries.
 
 ### Other integration points
 
-These settings are used only to report whether the values have been supplied;
-the application does **not** make API requests to these products yet.
+Configure the optional Splunk HTTP Event Collector (HEC) output by setting
+these variables on the application host:
 
-| Product | Readiness variables | What remains to connect it |
+```sh
+ZTN_SPLUNK_HEC_URL=https://splunk.example.com:8088/services/collector/event
+ZTN_SPLUNK_HEC_TOKEN=<HEC token>
+```
+
+In Render, add both values under the service's **Environment** settings and
+redeploy. Use a least-privilege HEC token, keep it in the hosting secret store
+(never in the repository or a client command), and ensure the service can
+reach Splunk over HTTPS with normal certificate verification. The HEC URL may
+also be the collector base URL ending in `/services/collector` or the service
+base URL; the application selects the event endpoint. When configured, the
+application forwards normalized Suricata events, submitted network telemetry,
+and detections. Events are stored in a SQLite outbox and retried with bounded
+backoff after delivery failures. The dashboard reports connected only after a
+successful recent HEC acknowledgement; a new telemetry or Suricata event
+triggers the first connection attempt. This is one-way event export; it does
+not query Splunk or provide search, dashboards, or incident response there.
+
+| Product | Configuration | Status |
 |---|---|---|
-| OPNsense | `ZTN_OPNSENSE_URL`, `ZTN_OPNSENSE_API_KEY`, `ZTN_OPNSENSE_API_SECRET` | Implement and verify an authenticated, read-only firewall event/rule adapter before showing live status or applying changes. |
-| Splunk | `ZTN_SPLUNK_HEC_URL`, `ZTN_SPLUNK_HEC_TOKEN` | Implement a TLS-verified HEC output or input adapter, with bounded retries and secret-safe diagnostics. |
-| Keycloak | `ZTN_KEYCLOAK_ISSUER`, `ZTN_KEYCLOAK_CLIENT_ID`, `ZTN_KEYCLOAK_CLIENT_SECRET` | Implement OIDC discovery, signature/audience/issuer validation, and identity mapping; local administrator login remains the active authentication method. |
-| Suricata | `ZTN_SURICATA_EVE_PATH` | This is the implemented integration: a local read-only EVE JSON file tailer. Configure the sensor and access controls separately. |
+| OPNsense | `ZTN_OPNSENSE_URL`, `ZTN_OPNSENSE_API_KEY`, `ZTN_OPNSENSE_API_SECRET` | Not implemented; no API requests or firewall changes are made. |
+| Splunk | `ZTN_SPLUNK_HEC_URL`, `ZTN_SPLUNK_HEC_TOKEN` | Implemented one-way HEC event export over verified HTTPS. |
+| Keycloak | `ZTN_KEYCLOAK_ISSUER`, `ZTN_KEYCLOAK_CLIENT_ID`, `ZTN_KEYCLOAK_CLIENT_SECRET` | Not implemented; local administrator login remains active. |
+| Suricata | `ZTN_SURICATA_EVE_PATH` or `ZTN_INGEST_TOKEN` | Implemented passive EVE ingestion from a local file or authenticated HTTPS forwarder. |
 
-Do not set credentials for the unimplemented adapters unless you have an
+Do not set credentials for unimplemented adapters unless you have an
 operational reason to keep them in the hosting secret store.
 
 ## Environment variables
@@ -185,6 +202,8 @@ operational reason to keep them in the hosting secret store.
 | `ZTN_DB_PATH` | `data/ztna.db` | SQLite database location |
 | `ZTN_API_TOKEN` | unset | Optional shared bearer token; at least 32 non-whitespace ASCII characters |
 | `ZTN_INGEST_TOKEN` | unset | Separate 32+ character token for authenticated remote Suricata event ingestion |
+| `ZTN_SPLUNK_HEC_URL` | unset | HTTPS Splunk HEC base URL or `/services/collector/event` endpoint |
+| `ZTN_SPLUNK_HEC_TOKEN` | unset | Splunk HEC token; required together with `ZTN_SPLUNK_HEC_URL` |
 | `ZTN_COOKIE_SECURE` | unset | Set to `1` behind an HTTPS-terminating reverse proxy; required for non-loopback binds |
 | `ZTN_ADMIN_USERNAME` | unset | Initial administrator username |
 | `ZTN_ADMIN_PASSWORD` | unset | Initial administrator password, 12–256 characters |
@@ -323,8 +342,8 @@ ingestion, and resumable host-side EVE forwarding.
   and roles are policy inputs, not federated users.
 - Suricata integration is limited to local EVE JSON file tailing and the
   authenticated HTTPS event-ingest endpoint. No packet capture, remote syslog
-  listener, OPNsense API client, Splunk HEC client, or Keycloak authentication
-  connector is active.
+  listener, OPNsense API client, or Keycloak authentication connector is
+  active. Splunk support is one-way HEC export, not a search or query client.
 - Network detections are limited to Suricata alert/anomaly events and a
   configurable flow egress threshold, plus the built-in prototype detections.
   Detection quality depends on the configured sensor, rules, event quality,

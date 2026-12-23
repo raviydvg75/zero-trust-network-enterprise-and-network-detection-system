@@ -77,6 +77,7 @@ class ZTNAService:
                 raise ValueError("each policy rule must define name, resource, roles, and effect")
         self.storage.seed_access_policies(rules, utc_now())
         self.egress_alert_bytes = egress_alert_bytes
+        self.siem_exporter = None
         self.policies = {
             "max_device_risk_score": ceiling,
             "rules": self.storage.list_access_policies(),
@@ -93,6 +94,13 @@ class ZTNAService:
 
     def admin_exists(self):
         return self.storage.admin_exists()
+
+    def set_siem_exporter(self, exporter):
+        self.siem_exporter = exporter
+
+    def _publish_siem_event(self, event_type, event_id, payload):
+        if self.siem_exporter is not None:
+            self.siem_exporter.enqueue(event_type, event_id, payload)
 
     def initialize_admin(self, username, password, email=None):
         if not isinstance(username, str) or not 3 <= len(username.strip()) <= 64:
@@ -681,6 +689,7 @@ class ZTNAService:
         if segmentation is not None:
             flow.update(segmentation)
         self.storage.create_flow(flow)
+        self._publish_siem_event("network_flow", flow["id"], flow)
         self.storage.add_audit(
             "telemetry.ingested",
             {"flow_id": flow["id"], "src_ip": flow["src_ip"], "dst_ip": flow["dst_ip"]},
@@ -813,6 +822,7 @@ class ZTNAService:
             "created_at": utc_now(),
         }
         self.storage.create_alert(alert)
+        self._publish_siem_event("detection", alert["id"], alert)
         self.storage.add_audit(
             "alert.created", {"alert_id": alert["id"], "flow_id": flow["id"], "rule": rule}
         )
@@ -830,6 +840,7 @@ class ZTNAService:
             "created_at": utc_now(),
         }
         self.storage.create_security_alert(alert)
+        self._publish_siem_event("detection", alert["id"], alert)
         self.storage.add_audit(
             "security_alert.created",
             {"alert_id": alert["id"], "source": source, "rule": rule},
@@ -852,12 +863,13 @@ class ZTNAService:
     def list_auth_events(self):
         return self.storage.list_auth_events()
 
-    def list_integrations(self, suricata_status=None):
-        return integration_status(suricata_status)
+    def list_integrations(self, suricata_status=None, splunk_status=None):
+        return integration_status(suricata_status, splunk_status)
 
     def record_network_event(self, event):
         if not self.storage.create_network_event(event):
             return {"inserted": False, "alerts": []}
+        self._publish_siem_event("network_event", event["id"], event)
         alerts = []
         details = {
             "event_id": event["id"],
