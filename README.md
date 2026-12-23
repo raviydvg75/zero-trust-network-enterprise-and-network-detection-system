@@ -110,6 +110,53 @@ administrative access. Use HTTPS and a trusted certificate for any traffic
 outside loopback. The app considers this source active only when it has
 received an authenticated event within the last five minutes.
 
+For a Render deployment, use the included host-side forwarder on the Suricata
+sensor; Render cannot read the sensor's local log file. On Debian/Parrot, install
+Suricata and its open rules, then validate the configuration:
+
+```sh
+sudo apt install suricata
+sudo suricata-update
+sudo suricata -T -c /etc/suricata/suricata.yaml
+```
+
+Enable the EVE `flow` record under `outputs` → `eve-log` → `types` in
+`/etc/suricata/suricata.yaml`:
+
+```yaml
+        - flow:
+            enabled: yes
+```
+
+Keep the configured `alert` and `anomaly` event types enabled as well. Choose
+the interface that actually carries traffic visible to this sensor. Start
+Suricata in passive packet-capture mode (replace `wlp2s0` with that interface):
+
+```sh
+sudo suricata -c /etc/suricata/suricata.yaml -i wlp2s0
+```
+
+This command runs in the foreground and does not enable IPS or block traffic.
+Confirm `/var/log/suricata/eve.json` is being written. A workstation usually
+sees only its own traffic; monitor a gateway or authorized mirrored/SPAN/TAP
+feed if broader network visibility is required.
+
+In a second terminal, set the ingestion token from the Render service's
+Environment settings without placing it in shell history, then start the
+forwarder:
+
+```sh
+read -rsp 'Render ingestion token: ' ZTN_INGEST_TOKEN; export ZTN_INGEST_TOKEN; echo
+python3 tools/forward_suricata_eve.py
+```
+
+The forwarder sends only new `flow`, `alert`, and `anomaly` lines over HTTPS,
+keeps a private local cursor, waits for complete JSON lines, retries temporary
+network/service errors, and stops on an invalid token or rejected record.
+Keep this process running for live forwarding. Its cursor lets it resume after
+a restart; the API deduplicates retried events. Use `--file` or
+`ZTN_SURICATA_EVE_PATH` if the EVE file is elsewhere.
+
 `GET /api/integrations` reports the other integration points honestly as
 disconnected. OPNsense, Splunk, and Keycloak configuration variables alone do
 not make those connectors operational.
@@ -264,8 +311,8 @@ python3 -m compileall -q ztna tests
 
 Tests cover authentication and recovery, authorization, policy and identity
 lifecycle, device posture, segmentation, telemetry, alerting and
-acknowledgement, schema migration, API endpoints, and incremental Suricata
-file ingestion.
+acknowledgement, schema migration, API endpoints, incremental Suricata file
+ingestion, and resumable host-side EVE forwarding.
 
 ## Limitations
 
