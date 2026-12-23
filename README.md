@@ -21,8 +21,9 @@ OPNsense and Keycloak connectors are not implemented.
 - Persistent SQLite identity, device, policy, decision, alert, and audit data.
 - Device posture checks and default-deny role/resource policies.
 - Department CIDR segmentation and role-scoped firewall policy simulation.
-- Searchable and paginated dashboard views, live refresh, lifecycle controls,
-  policy management, alert acknowledgement, and audit history.
+- Searchable and paginated dashboard views, quick section navigation, filtered
+  CSV exports for alerts, flows, and Suricata events, live refresh, lifecycle
+  controls, policy management, alert acknowledgement, and audit history.
 - Login-failure rate limiting and alerts for repeated administrator failures.
 - Optional passive Suricata EVE JSON tailing with persistent file cursor,
   rotation/truncation handling, duplicate suppression, event normalization,

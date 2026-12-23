@@ -45,6 +45,25 @@
     h1 { font-size:clamp(22px,3vw,28px); letter-spacing:-.035em; margin:0 0 3px; font-weight:700; line-height:1.2; }
     .intro p { color:var(--muted); margin:0; }
     .updated { color:var(--muted); font-size:12px; text-align:right; }
+    .section-nav {
+      position:sticky;
+      top:72px;
+      z-index:3;
+      display:flex;
+      gap:4px;
+      overflow-x:auto;
+      margin:0 0 14px;
+      padding:5px;
+      border:1px solid #253449;
+      border-radius:11px;
+      background:#0b131eeF;
+      backdrop-filter:blur(14px);
+      scrollbar-width:none;
+    }
+    .section-nav::-webkit-scrollbar { display:none; }
+    .section-nav a { flex:0 0 auto; padding:6px 10px; border-radius:7px; color:#91a2b9; font-size:11px; white-space:nowrap; }
+    .section-nav a:hover { color:#e7edf7; background:#ffffff0b; }
+    main section[id] { scroll-margin-top:138px; }
     .metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
     .metric, .panel { background:var(--panel); border:1px solid var(--border); border-radius:10px; }
     .metric { padding:14px 16px; }
@@ -156,18 +175,8 @@
     .settings-section > p { margin:4px 0 12px; color:var(--muted); font-size:12px; }
     .settings-form .form-grid { grid-template-columns:1fr; gap:12px; }
     .settings-error { min-height:18px; margin-top:8px; color:var(--red); font-size:12px; }
-    @keyframes enter { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
     @keyframes fade-in { from { opacity:0; } to { opacity:1; } }
-    .topbar { animation:fade-in .3s ease both; }
-    .intro { animation:enter .35s ease both; }
-    .metric { animation:enter .38s ease both; }
-    .metric:nth-child(2) { animation-delay:.04s; }
-    .metric:nth-child(3) { animation-delay:.08s; }
-    .metric:nth-child(4) { animation-delay:.12s; }
-    .layout > .stack > .panel, .layout > aside > .panel { animation:enter .35s ease both; }
-    .layout > .stack > .panel:nth-child(2), .layout > aside > .panel:nth-child(2) { animation-delay:.04s; }
-    .layout > .stack > .panel:nth-child(3), .layout > aside > .panel:nth-child(3) { animation-delay:.08s; }
-    .layout > .stack > .panel:nth-child(4), .layout > aside > .panel:nth-child(4) { animation-delay:.12s; }
+    #dashboard-app:not([hidden]) { animation:fade-in .16s ease-out both; }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
     }
@@ -311,7 +320,6 @@
       border-color:#72edc9;
       background:#50d7b1;
       box-shadow:0 0 0 5px #43d5ad1b,0 0 18px #4bd7b188;
-      animation:sensor-pulse 2.4s ease-in-out infinite;
     }
     .sensor-link { display:flex; align-items:center; gap:8px; flex:0 0 auto; font-size:11px; }
     .sensor-link span { color:#77dec0; }
@@ -340,6 +348,8 @@
     .stack { gap:15px; }
     .panel { padding:19px; }
     .panel-heading { margin-bottom:15px; align-items:center; }
+    .panel-actions { display:flex; flex:0 0 auto; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:7px; }
+    .panel-actions .button { white-space:nowrap; }
     h2 { color:#e5edf8; font-size:14px; letter-spacing:-.015em; }
     .subheading { color:#8595aa; font-size:10px; }
     .section-label { color:#75cdb7; }
@@ -404,11 +414,11 @@
     #notice { color:#e3edf8; border-color:#33445a; background:#152131; box-shadow:0 10px 32px #0007; }
     #notice.error { color:#ff9ba5; border-color:#713b46; }
     .pagination { color:#8494a9; }
-    @keyframes sensor-pulse { 50% { box-shadow:0 0 0 8px #43d5ad10,0 0 18px #4bd7b855; } }
     @media (max-width:900px) { .layout { grid-template-columns:1fr; } }
     @media (max-width:650px) {
       .shell { padding:0 14px 36px; }
       .topbar { height:66px; }
+      .section-nav { top:66px; }
       .intro { padding:25px 0 18px; }
       .metric { min-height:92px; padding:15px; }
       .metric::after { left:15px; }
@@ -419,6 +429,8 @@
       .sensor-stat strong { font-size:18px; }
       .sensor-stat .sensor-last-seen { font-size:14px; }
       .panel { padding:15px; }
+      .panel-heading { align-items:flex-start; }
+      .panel-actions { gap:5px; }
     }
     @media (max-width:390px) {
       .sensor-overview-heading { align-items:flex-start; flex-direction:column; }
@@ -478,6 +490,14 @@
         <div class="updated">Last updated<br><strong id="last-updated">—</strong></div>
       </section>
 
+      <nav class="section-nav" aria-label="Dashboard sections">
+        <a href="#detections">Detections</a>
+        <a href="#network-activity">Network activity</a>
+        <a href="#source-logs">Sensor events</a>
+        <a href="#posture">Identity &amp; devices</a>
+        <a href="#audit">Audit trail</a>
+      </nav>
+
       <section class="metrics" aria-label="Security metrics">
         <article class="metric"><div class="metric-label">Identities</div><div class="metric-value"><span id="identity-count">—</span><span class="metric-note">registered</span></div></article>
         <article class="metric"><div class="metric-label">Managed devices</div><div class="metric-value"><span id="device-count">—</span><span class="metric-note">enrolled</span></div></article>
@@ -509,7 +529,7 @@
       <div class="layout">
         <div class="stack">
           <section class="panel" id="detections">
-            <div class="panel-heading"><div><h2>Detection center</h2><div class="subheading">Investigate and acknowledge network alerts</div></div><span class="pill info" id="alert-total">0 alerts</span></div>
+            <div class="panel-heading"><div><h2>Detection center</h2><div class="subheading">Investigate and acknowledge network alerts</div></div><div class="panel-actions"><span class="pill info" id="alert-total">0 alerts</span><button class="button small" id="export-alerts" type="button" data-export="alerts" disabled>Export CSV</button></div></div>
             <div class="toolbar">
               <input class="search" id="alert-search" type="search" placeholder="Search detection or source…" aria-label="Search alerts">
               <select class="filter" id="alert-filter" aria-label="Filter alerts"><option value="open">Open alerts</option><option value="all">All alerts</option><option value="high">High severity</option></select>
@@ -518,7 +538,7 @@
           </section>
 
           <section class="panel" id="network-activity">
-            <div class="panel-heading"><div><h2>Recent network activity</h2><div class="subheading">Submitted telemetry and live Suricata-observed flows</div></div><span class="pill info" id="flow-total">0 flows</span></div>
+            <div class="panel-heading"><div><h2>Recent network activity</h2><div class="subheading">Submitted telemetry and live Suricata-observed flows</div></div><div class="panel-actions"><span class="pill info" id="flow-total">0 flows</span><button class="button small" id="export-flows" type="button" data-export="flows" disabled>Export CSV</button></div></div>
             <div class="toolbar">
               <input class="search" id="flow-search" type="search" placeholder="Search IP, protocol, or identity…" aria-label="Search network flows">
               <select class="filter" id="flow-filter" aria-label="Filter network flows"><option value="all">All flows</option><option value="sensor">Sensor flows</option><option value="blocked">Blocked</option><option value="allowed">Allowed</option></select>
@@ -527,8 +547,19 @@
           </section>
 
           <section class="panel" id="source-logs">
-            <div class="panel-heading"><div><h2>Suricata network events</h2><div class="subheading">Passive EVE JSON log ingestion from a configured sensor</div></div><span class="pill info" id="ingestion-status">Not configured</span></div>
+            <div class="panel-heading"><div><h2>Suricata network events</h2><div class="subheading">Passive EVE JSON log ingestion from a configured sensor</div></div><div class="panel-actions"><span class="pill info" id="ingestion-status">Not configured</span><span class="pill info" id="event-total">0 events</span><button class="button small" id="export-events" type="button" data-export="events" disabled>Export CSV</button></div></div>
             <div class="subheading" id="ingestion-detail">Configure ZTN_SURICATA_EVE_PATH to read a local Suricata EVE log.</div>
+            <div class="toolbar" style="margin-top:12px">
+              <input class="search" id="event-search" type="search" placeholder="Search IP, signature, or protocol…" aria-label="Search Suricata events">
+              <select class="filter" id="event-filter" aria-label="Filter Suricata events">
+                <option value="all">All events</option>
+                <option value="alert">Alerts &amp; anomalies</option>
+                <option value="flow">Flows</option>
+                <option value="dns">DNS</option>
+                <option value="tls">TLS</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
             <div class="table-wrap" id="network-event-table"></div>
           </section>
 
@@ -749,6 +780,31 @@
     });
     const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (char) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+    function csvCell(value) {
+      let text = String(value ?? "");
+      if (/^[\t\r\n ]*[=+\-@]/.test(text)) text = `'${text}`;
+      return `"${text.replaceAll('"', '""')}"`;
+    }
+
+    function downloadCsv(filename, columns, records) {
+      const lines = [
+        columns.map((column) => csvCell(column.label)).join(","),
+        ...records.map((record) =>
+          columns.map((column) => csvCell(record[column.key])).join(","))
+      ];
+      const url = URL.createObjectURL(new Blob(
+        ["\uFEFF", lines.join("\r\n")],
+        { type: "text/csv;charset=utf-8" }
+      ));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
     let noticeTimer;
 
     function showNotice(message, isError = false) {
@@ -1187,15 +1243,21 @@
       </div></div>`;
     }
 
-    function renderAlerts() {
+    function getFilteredAlerts() {
       const query = $("alert-search").value.trim().toLowerCase();
       const filter = $("alert-filter").value;
-      const filtered = state.alerts.filter((alert) => {
+      return state.alerts.filter((alert) => {
         const searchText = `${alert.rule} ${alert.description} ${alert.flow_id || ""} ${JSON.stringify(alert.details || {})}`.toLowerCase();
         return (!query || searchText.includes(query)) &&
           (filter === "all" || (filter === "open" && !alert.acknowledged) || (filter === "high" && alert.severity === "high"));
       });
+    }
+
+    function renderAlerts() {
+      const filtered = getFilteredAlerts();
       $("alert-total").textContent = `${state.alerts.length} alert${state.alerts.length === 1 ? "" : "s"}`;
+      $("export-alerts").disabled = filtered.length === 0;
+      $("export-alerts").textContent = `Export CSV${filtered.length ? ` (${filtered.length})` : ""}`;
       const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
       state.alertPage = Math.min(state.alertPage, pages);
       const visible = filtered.slice((state.alertPage - 1) * PAGE_SIZE, state.alertPage * PAGE_SIZE);
@@ -1207,9 +1269,7 @@
         `<tr><td><span class="pill ${alert.severity === "high" ? "bad" : alert.severity === "medium" ? "warn" : "info"}">${escapeHTML(alert.severity)}</span></td><td>${escapeHTML(alert.description)}<span class="secondary">${escapeHTML(alert.rule)}${alert.source ? ` · ${escapeHTML(alert.source)}` : ""}</span></td><td><span class="secondary">${alert.flow_id ? escapeHTML(alert.flow_id.slice(0, 8)) : "Security event"}</span></td><td><span class="pill ${alert.acknowledged ? "" : "warn"}">${alert.acknowledged ? "Reviewed" : "Open"}</span></td><td>${alert.acknowledged ? "" : `<button class="button small" data-ack="${escapeHTML(alert.id)}" type="button">Acknowledge</button>`}</td></tr>`).join("")}</tbody></table>${paginationMarkup(filtered, state.alertPage, "alerts")}`;
     }
 
-    function renderFlows() {
-      const query = $("flow-search").value.trim().toLowerCase();
-      const filter = $("flow-filter").value;
+    function getFilteredFlows() {
       const observedFlows = [
         ...state.flows.map((flow) => ({ ...flow, _source: "telemetry" })),
         ...state.networkEvents
@@ -1232,6 +1292,8 @@
             _source: "suricata"
           }))
       ].sort((a, b) => Date.parse(b.created_at || "") - Date.parse(a.created_at || ""));
+      const query = $("flow-search").value.trim().toLowerCase();
+      const filter = $("flow-filter").value;
       const filtered = observedFlows.filter((flow) => {
         const owner = state.identities.find((person) => person.id === flow.identity_id);
         const searchText = `${flow.src_ip} ${flow.dst_ip} ${flow.protocol} ${owner?.name || ""} ${owner?.email || ""}`.toLowerCase();
@@ -1242,7 +1304,14 @@
             (filter === "blocked" && !sensorFlow && !flow.allowed) ||
             (filter === "allowed" && !sensorFlow && flow.allowed));
       });
+      return { observedFlows, filtered };
+    }
+
+    function renderFlows() {
+      const { observedFlows, filtered } = getFilteredFlows();
       $("flow-total").textContent = `${observedFlows.length} flow${observedFlows.length === 1 ? "" : "s"}`;
+      $("export-flows").disabled = filtered.length === 0;
+      $("export-flows").textContent = `Export CSV${filtered.length ? ` (${filtered.length})` : ""}`;
       $("flow-table").innerHTML = filtered.length ? `<table><thead><tr><th>Source → destination</th><th>Protocol / segments</th><th>Volume</th><th>Observed</th><th>Policy simulator</th><th>Source</th><th>Time</th></tr></thead><tbody>${filtered.map((flow) => {
         const owner = state.identities.find((person) => person.id === flow.identity_id);
         const sensorFlow = flow._source === "suricata";
@@ -1338,12 +1407,119 @@
       $("ingestion-detail").textContent = status.connected
         ? `${Number(status.events_ingested || 0).toLocaleString()} events received · ${Number(status.invalid_lines || 0).toLocaleString()} invalid lines · last event ${relativeTime(status.last_event_at)}`
         : status.last_error || "Configure ZTN_SURICATA_EVE_PATH to read a local Suricata EVE log.";
-      const events = state.networkEvents.slice(0, 20);
+      const events = getFilteredNetworkEvents();
+      $("event-total").textContent = `${events.length} event${events.length === 1 ? "" : "s"}`;
+      $("export-events").disabled = events.length === 0;
+      $("export-events").textContent = `Export CSV${events.length ? ` (${events.length})` : ""}`;
       $("network-event-table").innerHTML = events.length
-        ? `<table><thead><tr><th>Event</th><th>Source → destination</th><th>Protocol</th><th>Signature / category</th><th>Time</th></tr></thead><tbody>${events.map((event) =>
+        ? `<table><thead><tr><th>Event</th><th>Source → destination</th><th>Protocol</th><th>Signature / category</th><th>Time</th></tr></thead><tbody>${events.slice(0, 20).map((event) =>
           `<tr><td><span class="pill ${["alert", "anomaly"].includes(event.event_type) ? event.event_type === "alert" ? "bad" : "warn" : event.event_type === "flow" ? "info" : ""}">${escapeHTML(event.event_type)}</span></td><td>${escapeHTML(event.src_ip || "—")}${event.src_port ? `:${escapeHTML(event.src_port)}` : ""} → ${escapeHTML(event.dest_ip || "—")}${event.dest_port ? `:${escapeHTML(event.dest_port)}` : ""}</td><td>${escapeHTML(event.protocol || "—")}${event.app_protocol ? `<span class="secondary">${escapeHTML(event.app_protocol)}</span>` : ""}</td><td>${escapeHTML(event.signature || event.category || "—")}${event.category && event.signature ? `<span class="secondary">${escapeHTML(event.category)}</span>` : ""}</td><td>${escapeHTML(event.event_time ? new Date(event.event_time).toLocaleString() : new Date(event.created_at).toLocaleString())}</td></tr>`
         ).join("")}</tbody></table>`
-        : '<div class="empty">No EVE events ingested yet. Connect a Suricata sensor using its local eve.json file.</div>';
+        : `<div class="empty">${state.networkEvents.length ? "No events match these filters." : "No EVE events ingested yet. Connect a Suricata sensor using its local eve.json file."}</div>`;
+    }
+
+    function getFilteredNetworkEvents() {
+      const query = $("event-search").value.trim().toLowerCase();
+      const filter = $("event-filter").value;
+      const commonTypes = ["alert", "anomaly", "flow", "dns", "tls"];
+      return state.networkEvents.filter((event) => {
+        const searchText = [
+          event.event_type, event.src_ip, event.dest_ip, event.protocol,
+          event.app_protocol, event.signature, event.category
+        ].join(" ").toLowerCase();
+        const typeMatches = filter === "all" ||
+          (filter === "alert" && ["alert", "anomaly"].includes(event.event_type)) ||
+          event.event_type === filter ||
+          (filter === "other" && !commonTypes.includes(event.event_type));
+        return typeMatches && (!query || searchText.includes(query));
+      });
+    }
+
+    function exportFilteredData(type) {
+      let columns;
+      let records;
+      let filename;
+      if (type === "alerts") {
+        records = getFilteredAlerts().map((alert) => ({
+          severity: alert.severity,
+          rule: alert.rule,
+          description: alert.description,
+          source: alert.source,
+          flow_id: alert.flow_id,
+          status: alert.acknowledged ? "reviewed" : "open",
+          created_at: alert.created_at,
+          details: JSON.stringify(alert.details || {})
+        }));
+        columns = [
+          { key: "severity", label: "Severity" }, { key: "rule", label: "Rule" },
+          { key: "description", label: "Description" }, { key: "source", label: "Source" },
+          { key: "flow_id", label: "Flow ID" }, { key: "status", label: "Status" },
+          { key: "created_at", label: "Created at" }, { key: "details", label: "Details" }
+        ];
+        filename = "alerts";
+      } else if (type === "flows") {
+        records = getFilteredFlows().filtered.map((flow) => {
+          const owner = state.identities.find((person) => person.id === flow.identity_id);
+          return {
+            source: flow._source === "suricata" ? "Suricata EVE" : "Submitted",
+            src_ip: flow.src_ip,
+            dst_ip: flow.dst_ip,
+            protocol: flow.protocol,
+            dst_port: flow.dst_port,
+            bytes_out: flow.bytes_out,
+            bytes_in: flow.bytes_in,
+            observed: flow._source === "suricata" ? "Observed" : flow.allowed ? "Allowed" : "Blocked",
+            policy_result: flow.policy_allowed == null
+              ? "Not configured" : flow.policy_allowed ? "Allowed" : "Denied",
+            policy_reason: flow.policy_reason,
+            identity: owner?.name,
+            source_segment: flow.source_segment,
+            destination_segment: flow.destination_segment,
+            created_at: flow.created_at
+          };
+        });
+        columns = [
+          { key: "source", label: "Source" }, { key: "src_ip", label: "Source IP" },
+          { key: "dst_ip", label: "Destination IP" }, { key: "protocol", label: "Protocol" },
+          { key: "dst_port", label: "Destination port" }, { key: "bytes_out", label: "Bytes out" },
+          { key: "bytes_in", label: "Bytes in" }, { key: "observed", label: "Observed verdict" },
+          { key: "policy_result", label: "Policy result" }, { key: "policy_reason", label: "Policy reason" },
+          { key: "identity", label: "Identity" }, { key: "source_segment", label: "Source segment" },
+          { key: "destination_segment", label: "Destination segment" },
+          { key: "created_at", label: "Observed at" }
+        ];
+        filename = "network-flows";
+      } else if (type === "events") {
+        records = getFilteredNetworkEvents().map((event) => ({
+          event_type: event.event_type,
+          src_ip: event.src_ip,
+          src_port: event.src_port,
+          dest_ip: event.dest_ip,
+          dest_port: event.dest_port,
+          protocol: event.protocol,
+          app_protocol: event.app_protocol,
+          signature: event.signature,
+          category: event.category,
+          event_time: event.event_time || event.created_at
+        }));
+        columns = [
+          { key: "event_type", label: "Event" }, { key: "src_ip", label: "Source IP" },
+          { key: "src_port", label: "Source port" }, { key: "dest_ip", label: "Destination IP" },
+          { key: "dest_port", label: "Destination port" }, { key: "protocol", label: "Protocol" },
+          { key: "app_protocol", label: "Application protocol" }, { key: "signature", label: "Signature" },
+          { key: "category", label: "Category" }, { key: "event_time", label: "Event time" }
+        ];
+        filename = "suricata-events";
+      } else {
+        return;
+      }
+
+      if (!records.length) {
+        showNotice("No matching records to export.", true);
+        return;
+      }
+      downloadCsv(`${filename}-${new Date().toISOString().slice(0, 10)}.csv`, columns, records);
+      showNotice(`${records.length} record${records.length === 1 ? "" : "s"} exported.`);
     }
 
     function renderAuthEvents() {
@@ -1603,10 +1779,17 @@
     $("flow-identity").addEventListener("change", renderTelemetryDeviceSelect);
     $("flow-search").addEventListener("input", renderFlows);
     $("flow-filter").addEventListener("change", renderFlows);
+    $("event-search").addEventListener("input", renderNetworkEvents);
+    $("event-filter").addEventListener("change", renderNetworkEvents);
     $("refresh").addEventListener("click", () => refresh());
 
     document.addEventListener("click", async (event) => {
       const target = event.target;
+      const exportButton = target.closest("[data-export]");
+      if (exportButton) {
+        exportFilteredData(exportButton.dataset.export);
+        return;
+      }
       const pageButton = target.closest("[data-page]");
       if (pageButton) {
         const key = pageButton.dataset.page === "alerts" ? "alertPage" : "inventoryPage";
